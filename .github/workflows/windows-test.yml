@@ -1,0 +1,56 @@
+# Runs the real program on a Windows machine of GitHub's and keeps what it saw in
+# test-results on this branch.
+name: Windows test
+on:
+  push:
+    branches: [windows-test]
+    paths-ignore: ['test-results/**']
+permissions:
+  contents: write
+concurrency: { group: windows-test, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq mingw-w64 nsis
+      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
+      - run: ./installer/build.sh
+      - name: The same program for a page of our own
+        run: |
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
+          cargo build --target x86_64-pc-windows-gnu
+          mkdir -p out/debug
+          cp target/x86_64-pc-windows-gnu/debug/rustube-music.exe dist/Rustube-Music/WebView2Loader.dll out/debug/
+          cp dist/*.exe out/
+      - uses: actions/upload-artifact@v4
+        with: { name: program, path: out, retention-days: 3 }
+  run:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: program, path: program }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install pillow pywin32 websocket-client psutil
+      - name: A larger screen
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: python tests/windows/app_test.py program test-results
+      - name: Keep the results
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -f test-results
+          git commit -qm "Results of run ${{ github.run_number }}" || exit 0
+          git push origin HEAD:windows-test
+      - if: steps.test.outcome != 'success'
+        run: exit 1
