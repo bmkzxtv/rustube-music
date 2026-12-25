@@ -300,6 +300,9 @@ impl App {
             UserEvent::TrayClicked => self.set_shown(!self.webview_visible()),
             UserEvent::SecondLaunch => self.set_shown(true),
             UserEvent::Fullscreen(full) => {
+                if full && self.mini {
+                    self.set_mini(false); // both at once would mix up the window's edges
+                }
                 self.fullscreen = full;
                 self.refresh_frame(); // the title bar must be back before
                 self.window

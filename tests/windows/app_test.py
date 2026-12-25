@@ -405,9 +405,11 @@ def window_and_panel():
 
     # As small as it gets.
     handle = app.window()
-    win32gui.MoveWindow(handle, 300, 200, 300, 300, True)
-    time.sleep(0.6)
-    check("it does not get smaller than it should", app.client()[0] >= 418, app.client())
+    a = app.rect()
+    drag((a[2] - 5, a[1] + 300), (-1000, 0), 25)
+    a = app.rect()
+    drag((a[0] + 200, a[3] - 5), (0, -700), 25)
+    check("pulled together, it stops at 420 by 480", abs(app.client()[0] - 420) <= 2 and abs(app.client()[1] - 480) <= 40, app.client())
     shot("8-small")
     app.click("player", "#rustube-panel")
     until(app.panel_seen)
@@ -445,6 +447,18 @@ def window_and_panel():
 def full_screen():
     """As for a video."""
     screen = (0, 0, win32api.GetSystemMetrics(0), win32api.GetSystemMetrics(1))
+    app = start_own("full-mini")
+    normal = app.rect()
+    app.click_page()
+    keys(CONTROL, ord("M"))
+    until(lambda: app.client()[0] <= 400, 4)
+    time.sleep(0.5)
+    tab("player").run("document.documentElement.requestFullscreen().catch(() => 0).then(() => 1)")
+    time.sleep(1.5)
+    say(f"       from the mini player: {app.rect()} {app.client()}")
+    tab("player").run("document.fullscreenElement && document.exitFullscreen().then(() => 1)")
+    check("full screen from the mini player ends in the same window", until(lambda: app.rect() == normal and app.frameless(), 4), (normal, app.rect(), app.frameless()))
+    app.kill()
     for name, look, more in (("full", "floating", {}), ("full-black", "black", {}), ("full-maximised", "floating", {"maximized": True})):
         app = start_own(name, look, **more)
         normal = app.rect()
