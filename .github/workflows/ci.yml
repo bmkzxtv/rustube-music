@@ -1,0 +1,135 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Rust & UI tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust tests
+        run: cargo test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip playwright
+          python -m playwright install chromium
+
+      - name: Run UI tests
+        shell: pwsh
+        run: |
+          $scripts = @(
+            "tests/bridge_test.py",
+            "tests/phone_test.py",
+            "tests/panel_test.py",
+            "tests/frame_test.py",
+            "tests/floating_test.py"
+          )
+          foreach ($s in $scripts) {
+            Write-Host "::group::$s"
+            python $s
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host "::endgroup::"
+          }
+
+  build:
+    name: Build Windows installer
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Read version from Cargo.toml
+        id: meta
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          echo "version=$version" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Error "Tag $env:GITHUB_REF_NAME does not match Cargo.toml version v$version"
+            exit 1
+          }
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package installer & portable zip
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $stage = Join-Path $PWD "dist\Rustube-Music"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          Copy-Item target\release\rustube-music.exe, README.md, LICENSE, THIRD-PARTY.txt $stage
+
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            $nsis = "C:\Program Files (x86)\NSIS"
+            if (Test-Path "$nsis\makensis.exe") {
+              $env:PATH = "$nsis;$env:PATH"
+            } else {
+              choco install nsis -y
+              $env:PATH = "$nsis;$env:PATH"
+            }
+          }
+
+          makensis /V2 "/DVERSION=$version" "/DFILES=$stage" installer\rustube-music.nsi
+          Move-Item "installer\Rustube-Music-Setup-$version.exe" "dist\"
+
+          Compress-Archive -Path $stage -DestinationPath "dist\Rustube-Music-$version-portable.zip" -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rustube-Music-${{ steps.meta.outputs.version }}
+          path: |
+            dist/Rustube-Music-Setup-*.exe
+            dist/Rustube-Music-*-portable.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Rustube-Music-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/Rustube-Music-Setup-*.exe \
+            dist/Rustube-Music-*-portable.zip \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Rustube Music ${GITHUB_REF_NAME}" \
+            --generate-notes
