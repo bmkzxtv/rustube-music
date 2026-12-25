@@ -1,0 +1,28 @@
+    0.000 version 0.9.1 starting
+    0.058 window open, monitor at Some(64) Hz
+    0.489 web view ready
+    1.427 page ready
+    1.435 top bar usable: true
+    1.435 title bar: false
+    1.442 playing: false
+    4.688 page: frames n=156 median=15.6ms p95=62.4ms p99=187.5ms worst=375.0ms long=[200,352,61,64,175,73,53,62] size=1180x811@1
+    8.229 panel open
+    8.688 page: frames n=251 median=15.6ms p95=15.7ms p99=15.7ms worst=93.7ms long=[] size=804x811@1
+    9.688 page: load response=132..435 interactive=946 sw=63 dcl=969 load=2178 first-paint=964 first-contentful-paint=964
+    9.688 page: guide yt-icon-button#guide-button.style-scope.ytmusic-nav-bar>button#button.style-scope.yt-icon-button false
+    9.689 page: navbar right=div#right-content.right-content.style-scope.ytmusic-nav-bar children=button#rustube-lyrics-button.rustube-button button#rustube-panel.rustube-button div.history-icon-button.style-scope.ytmusic-nav-bar ytmusic-cast-button.cast-button.style-scope.ytmusic-nav-bar dom-if.style-scope.ytmusic-nav-bar dom-if.style-scope.ytmusic-nav-bar yt-icon-button#menu-button.style-scope.ytmusic-nav-bar dom-if.style-scope.ytmusic-nav-bar a.sign-in-link.app-bar-button.style-scope dom-if.style-scope.ytmusic-nav-bar dom-if.style-scope.ytmusic-nav-bar
+    9.691 page: bar play=true next=true previous=true api=true slider=true
+    9.691 page: remote like=null button=0 shuffle=1 queue=0 twins=0 titled=0 byline=0 plays=0 selected=0 guide=6 guideplays=0 guidetitles=6
+    9.697 page: sideways ytmusic-chip-cloud-renderer.style-scope.ytmusic-section-list-renderer>iron-selector#chips.scroller.scroller-on-hover.style-scope bar=0 | ytmusic-carousel#ytmusic-carousel.carousel.style-scope.ytmusic-carousel-shelf-renderer>ul#items.style-scope.ytmusic-carousel bar=0 | ytmusic-carousel#ytmusic-carousel.carousel.style-scope.ytmusic-carousel-shelf-renderer>ul#items.style-scope.ytmusic-carousel bar=0 | ytmusic-carousel#ytmusic-carousel.carousel.style-scope.ytmusic-carousel-shelf-renderer>ul#items.style-scope.ytmusic-carousel bar=0 | ytmusic-carousel#ytmusic-carousel.carousel.style-scope.ytmusic-carousel-shelf-renderer>ul#items.style-scope.ytmusic-carousel bar=0 | ytmusic-carousel#ytmusic-carousel.carousel.style-scope.ytmusic-carousel-shelf-renderer>ul#items.style-scope.ytmusic-carousel bar=0
+   12.688 page: frames n=252 median=15.6ms p95=15.7ms p99=15.7ms worst=78.1ms long=[] size=804x811@1
+   13.915 panel closed
+   16.700 page: frames n=246 median=15.6ms p95=15.7ms p99=46.9ms worst=93.7ms long=[52,52] size=1180x811@1
+   20.520 update: Checking
+   20.686 update: UpToDate
+   20.688 page: frames n=196 median=15.6ms p95=15.7ms p99=234.5ms worst=500.0ms long=[479,178,55,79] size=1180x811@1
+   24.688 page: frames n=256 median=15.6ms p95=15.7ms p99=15.7ms worst=15.7ms long=[] size=1180x811@1
+   28.688 page: frames n=256 median=15.6ms p95=15.7ms p99=15.7ms worst=15.7ms long=[] size=1180x811@1
+   32.687 page: frames n=256 median=15.6ms p95=15.7ms p99=15.7ms worst=15.7ms long=[] size=1180x811@1
+   36.688 page: frames n=256 median=15.6ms p95=15.7ms p99=15.7ms worst=15.7ms long=[] size=1180x811@1
+   40.687 page: frames n=256 median=15.6ms p95=15.7ms p99=15.7ms worst=15.7ms long=[] size=1180x811@1
+   44.688 page: frames n=256 median=15.6ms p95=15.7ms p99=15.7ms worst=15.7ms long=[] size=1180x811@1

@@ -14,27 +14,40 @@ ok     Escape in the search box leaves the panel alone
 ok     the button closes it again
 ok     opened by keyboard, the panel gets the keyboard
 ok     and Escape closes it there too
-FAILED the top bar drags the window   ((200, 120, 1396, 939), (200, 120, 1396, 939))
+FAILED the top bar drags the window   ((200, 120, 1396, 939), (283, 175, 1479, 994))
 ok     the upper edge makes it taller
 ok     and the left one wider
 ok     and the right one narrower
-FAILED a double-click maximises   
-FAILED exactly over the free part of the screen   ((148, 70, 1180, 861), (0, 0, 1920, 1032))
+ok     a double-click maximises
+ok     exactly over the free part of the screen
 ok     and another one brings it back
 ok     the maximise button works
 ok     and restores
 ok     the minimise button works
 ok     and it comes back the same
+FAILED full screen covers everything   ((223, 125, 1419, 994), (0, 0, 1920, 1080))
+ok     and goes back to the same window
+FAILED Ctrl+M makes the mini player, above other windows   ((1904, 1041), '0x40110')
+FAILED and back to the same window, without the panel   ((223, 125, 1419, 994), (0, 0, 1920, 1080), False, 0)
+FAILED it does not get smaller than it should   (284, 261)
+ok     over the player the panel has its own way out
+ok     and it works
+FAILED the X hides it in the tray   
+ok     a second start shows the first one
+FAILED at its place   ((223, 125, 1419, 994), (223, 125, 1419, 994), False)
+FAILED Quit ends it   still running
+FAILED window: it opens   
+FAILED window: and gets its page without a title bar   
 STOPPED Traceback (most recent call last):
-  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 618, in main
+  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 642, in main
     part()
     ~~~~^^
-  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 379, in window_and_panel
-    tab("player").run("document.documentElement.requestFullscreen().then(() => 1)")
-    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 77, in run
-    raise RuntimeError(str(result["exceptionDetails"])[:300])
-RuntimeError: {'exceptionId': 3, 'text': 'Uncaught (in promise) TypeError: not granted', 'lineNumber': 0, 'columnNumber': 0, 'exception': {'type': 'object', 'subtype': 'error', 'className': 'TypeError', 'description': 'TypeError: not granted', 'objectId': '-339442500072317556.2.1'}}
+  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 441, in window_and_panel
+    app = start_own("window")
+  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 256, in start_own
+    win32gui.SetForegroundWindow(app.window()) if not app.in_front() else None
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+pywintypes.error: (1400, 'SetForegroundWindow', 'Invalid window handle.')
 
 
 fast_clicks
@@ -56,7 +69,8 @@ ok     after another one the title bar stays
 ok     and its X works
 ok     crash-mini: it opens
 ok     crash-mini: and gets its page without a title bar
-FAILED the mini player comes through a crash   (1180, 811)
+ok     crash-mini: it is small
+ok     the mini player comes through a crash
 ok     after another one it is a normal window again
 
 black
@@ -75,8 +89,9 @@ ok     Windows lists the new version
 ok     YouTube Music opens with the program's button
 ok     without a title bar
 ok     its side panel opens
-       Edg/158.0.0.0, 1180x811, scale 1, health false
-       memory with YouTube Music open: 348 MB in 9 processes
+       Edg/158.0.0.0, 1180x811, scale 1, health true
+       a song plays without an account: no, YouTube may not allow it on this machine
+       memory with YouTube Music open: 364 MB in 9 processes
 ok     Start with PC is written
 ok     it quits
 ok     started with the PC it waits in the tray
@@ -85,4 +100,4 @@ ok     the uninstaller ends it and takes the program away
 ok     and everything it wrote
 ok     but not the sign-in and settings
 
-5 problems
+11 problems

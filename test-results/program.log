@@ -14,6 +14,11 @@
 [rustube] panel open
 [rustube] panel closed
 [rustube] panel open
+[rustube] title bar: true
+[rustube] panel closed
+[rustube] panel open
+
+--- D:\a\rustube-music\rustube-music\program\debug\rustube-music.exe ()
 
 --- D:\a\rustube-music\rustube-music\program\debug\rustube-music.exe ()
 [rustube] version 0.9.1 starting
@@ -65,14 +70,12 @@
 [rustube] top bar usable: true
 [rustube] title bar: false
 [rustube] playing: false
-[rustube] the page crashed, again: false
 [rustube] title bar: true
+[rustube] the page crashed, again: false
 [rustube] page ready
 [rustube] top bar usable: true
-[rustube] title bar: false
 [rustube] playing: false
 [rustube] the page crashed, again: true
-[rustube] title bar: true
 
 --- D:\a\rustube-music\rustube-music\program\debug\rustube-music.exe ()
 [rustube] version 0.9.1 starting
