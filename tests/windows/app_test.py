@@ -156,6 +156,10 @@ class App:
     def click(self, kind, selector, times=1):
         click(*self.point(kind, selector), times=times)
 
+    def click_page(self):
+        x, y = self.origin()
+        click(x + 300, y + 330)
+
     def kill(self):
         try:
             family = psutil.Process(self.pid).children(recursive=True)
@@ -332,7 +336,7 @@ def window_and_panel():
     check("and Escape closes it there too", until(lambda: app.panel_width() == 0, 3), app.panel_width())
 
     # What a title bar does.
-    bar = app.point("player", "ytmusic-nav-bar", 0.8)
+    bar = app.point("player", "ytmusic-nav-bar", 0.73)
     a = app.rect()
     drag(bar, (90, 60))
     b = app.rect()
@@ -350,7 +354,7 @@ def window_and_panel():
     b = app.rect()
     check("and the right one narrower", b[0] == a[0] and a[2] - b[2] in range(50, 70), (a, b))
     normal = app.rect()
-    click(*app.point("player", "ytmusic-nav-bar", 0.8), times=2)
+    click(*app.point("player", "ytmusic-nav-bar", 0.73), times=2)
     zoomed = lambda: win32gui.GetWindowPlacement(app.window(False))[1] == win32con.SW_SHOWMAXIMIZED
     check("a double-click maximises", until(zoomed, 3))
     time.sleep(0.8)
@@ -358,7 +362,7 @@ def window_and_panel():
     work = win32api.GetMonitorInfo(win32api.MonitorFromWindow(app.window()))["Work"]
     left, top = app.origin()
     check("exactly over the free part of the screen", (left, top, left + app.client()[0], top + app.client()[1]) == tuple(work), ((left, top, *app.client()), work))
-    click(*app.point("player", "ytmusic-nav-bar", 0.8), times=2)
+    click(*app.point("player", "ytmusic-nav-bar", 0.73), times=2)
     check("and another one brings it back", until(lambda: app.rect() == normal, 3), (normal, app.rect()))
 
     # The buttons are at the right end of the top bar, 46 wide each.
@@ -376,18 +380,19 @@ def window_and_panel():
     check("and it comes back the same", until(lambda: app.rect() == normal and app.frameless(), 3), (normal, app.rect()))
 
     # Full screen, as for a video.
-    tab("player").run("document.documentElement.requestFullscreen().then(() => 1)")
+    tab("player").run("document.addEventListener('click', () => document.documentElement.requestFullscreen(), { once: true }); 0")
+    app.click_page()
     screen = (0, 0, win32api.GetSystemMetrics(0), win32api.GetSystemMetrics(1))
     check("full screen covers everything", until(lambda: app.rect() == screen, 4), (app.rect(), screen))
     time.sleep(0.5)
     shot("5-full-screen")
-    tab("player").run("document.exitFullscreen().then(() => 1)")
+    keys(ESCAPE)
     check("and goes back to the same window", until(lambda: app.rect() == normal and app.frameless(), 4), (normal, app.rect(), app.frameless()))
 
     # The mini player, with the panel open before.
     app.click("player", "#rustube-panel")
     until(lambda: app.panel_width() == 376)
-    app.click("player", "#content")
+    app.click_page()
     keys(CONTROL, ord("M"))
     small = until(lambda: app.client()[0] <= 400, 4)
     time.sleep(0.8)
@@ -484,9 +489,10 @@ def crashes():
     check("and its X works", until(lambda: not win32gui.IsWindowVisible(app.window(False)), 3))
     app.kill()
     app = start_own("crash-mini")
-    app.click("player", "#content")
+    app.click_page()
     keys(CONTROL, ord("M"))
-    until(lambda: app.client()[0] <= 400)
+    check("crash-mini: it is small", until(lambda: app.client()[0] <= 400, 4), app.client())
+    time.sleep(0.5)
     crash_page()
     time.sleep(5)
     check("the mini player comes through a crash", app.client()[0] <= 400 and tab("player").run("document.documentElement.outerHTML.includes('rustube')"), app.client())
@@ -500,10 +506,6 @@ def crashes():
 def black():
     app = start_own("black", look="black")
     shot("13-black")
-    app.click("player", "#rustube-panel")
-    until(app.panel_seen)
-    time.sleep(0.8)
-    shot("14-black-panel")
     app.kill()
 
 
@@ -551,6 +553,7 @@ def installed():
     check(f"{latest} runs", until(running, 10))
     time.sleep(8)
     before = {p.pid for p in running()}
+    INSTALLED.with_name("debug.txt").write_text("on")
     # Exactly what the program does when it updates itself.
     check(f"{version} installs over it", subprocess.run([setup, "/S", "/RESTART"], timeout=90, env={**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=9222"}).returncode == 0)
     new = until(lambda: [p for p in running() if p.pid not in before], 15)
@@ -578,6 +581,27 @@ def installed():
     time.sleep(1.5)
     shot("23-youtube-floating")
     say("       " + tab("player").run("[navigator.userAgent.match(/Edg\\/[\\d.]+/)[0], innerWidth + 'x' + innerHeight, 'scale ' + devicePixelRatio, 'health ' + Boolean(document.querySelector('ytmusic-player-bar'))].join(', ')"))
+    # A song, as anyone can play it without an account.
+    tab("player").run("document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').scrollIntoView({ block: 'center' }); 0")
+    time.sleep(0.5)
+    app.click("player", "ytmusic-two-row-item-renderer ytmusic-play-button-renderer")
+    log = INSTALLED.with_name("debug.log")
+    plays = until(lambda: "playing: true" in log.read_text(encoding="utf8"), 25, 0.5)
+    say("       a song plays without an account: " + ("yes" if plays else "no, YouTube may not allow it on this machine"))
+    time.sleep(6)
+    shot("24-youtube-song")
+    if plays:
+        check("its cover gives the colours", "cover colours found: true" in log.read_text(encoding="utf8"))
+        normal = app.rect()
+        keys(CONTROL, ord("M"))
+        until(lambda: app.client()[0] <= 400, 4)
+        time.sleep(1.5)
+        shot("25-youtube-mini")
+        keys(CONTROL, ord("M"))
+        check("mini player and back on the real page", until(lambda: app.rect() == normal and app.frameless(), 6), (normal, app.rect()))
+        time.sleep(1.5)
+        shot("26-youtube-back")
+    (OUT / "installed.log").write_bytes(log.read_bytes())
     family = [app.process, *app.process.children(recursive=True)]
     say(f"       memory with YouTube Music open: {sum(p.memory_info().private for p in family) // 2**20} MB in {len(family)} processes")
 
