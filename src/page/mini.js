@@ -15,7 +15,7 @@ const buildMini = () => {
   const host = make('div', { id: 'rustube-mini' });
   const root = host.attachShadow({ mode: 'closed' });
   root.adoptedStyleSheets = [sheet(`
-    :host { font: 400 13px/1.35 Roboto, "Segoe UI", sans-serif; color: #fff; user-select: none; }
+    :host { font: 400 13px/1.35 var(--rb-font, Roboto), "Segoe UI", sans-serif; color: #fff; user-select: none; }
     .backdrop { position: absolute; inset: -40px; background: #18181b; }
     .backdrop div { position: absolute; inset: 0; background: #18181b center / cover; filter: blur(28px) brightness(.42) saturate(1.3); }
     .box { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 12px 14px 14px 12px; box-sizing: border-box; }
@@ -41,12 +41,12 @@ const buildMini = () => {
     .like { margin-left: auto; }
     .like path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
     .like[aria-pressed='true'] path { fill: currentColor; }
-    .like[aria-pressed='true'] { color: #ff8a50; }
+    .like[aria-pressed='true'] { color: var(--rustube-accent, #ff9a62); }
     .expand { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 5px; }
     .expand svg { width: 18px; height: 18px; }
     .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; cursor: pointer; }
     .bar::before, .bar div { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.22); }
-    .bar div { background: #f0692f; transform-origin: left; transform: scaleX(0); }
+    .bar div { background: var(--rustube-accent, #ff9a62); transform-origin: left; transform: scaleX(0); }
     .bar:hover::before, .bar:hover div { height: 6px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   `)];
@@ -80,26 +80,8 @@ const buildMini = () => {
   parts.box = make('div', { className: 'box' }, parts.art, parts.side,
     control('expand', 'Back to the full window (Ctrl+M)', () => post({ type: 'mini' })),
     bar);
-  // Windows takes the mouse over when a drag starts, so wait until it is one.
-  // Otherwise it would swallow the second click of a double-click.
-  const free = (event) => !event.target.closest('button, .bar');
-  let pressed = null;
-  parts.box.addEventListener('mousedown', (event) => {
-    if (event.button !== 0 || !free(event)) return;
-    event.preventDefault();
-    pressed = [event.screenX, event.screenY];
-  });
-  parts.box.addEventListener('mousemove', (event) => {
-    if (!pressed) return;
-    if (!(event.buttons & 1)) {
-      pressed = null;
-    } else if (Math.hypot(event.screenX - pressed[0], event.screenY - pressed[1]) > 4) {
-      pressed = null;
-      post({ type: 'drag' });
-    }
-  });
-  parts.box.addEventListener('mouseup', () => { pressed = null; });
-  parts.box.addEventListener('dblclick', (event) => { if (free(event)) post({ type: 'mini' }); });
+  parts.box.addEventListener('mousedown', (event) => { if (event.button === 0) event.preventDefault(); });
+  dragBy(parts.box, (event) => !event.target.closest('button, .bar'), () => post({ type: 'mini' }));
   // One notch of the wheel is 100. A touchpad sends many small steps.
   let turned = 0;
   parts.box.addEventListener('wheel', (event) => {

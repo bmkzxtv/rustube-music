@@ -1,4 +1,4 @@
-use crate::bridge::Command;
+use crate::{bridge::Command, layout::Place};
 use tao::{dpi::PhysicalPosition, window::Window};
 use wry::{WebView, WebViewBuilder};
 
@@ -24,6 +24,23 @@ impl Shell {
     }
 }
 
+/// There is always a title bar here, and the panel lies below the player.
+pub struct Frame;
+
+impl Frame {
+    pub fn new(_: &Window, _: &WebView) -> Self {
+        Self
+    }
+    pub fn set_frameless(&self, _on: bool) {}
+    pub fn gained_rows(&self) -> u32 {
+        0
+    }
+    pub fn set_panel(&self, _panel: Option<&WebView>) {}
+    pub fn hold(&self, _hold: bool) {}
+    pub fn set_docked(&self, _docked: bool) {}
+    pub fn open_system_menu(&self) {}
+}
+
 pub fn style_mini(_window: &Window) {}
 
 pub fn refresh_rate(_window: &Window) -> Option<u32> {
@@ -37,8 +54,6 @@ pub fn corner_position(_: &Window, _: i32, _: i32) -> Option<PhysicalPosition<i3
 pub fn is_maximized(window: &Window) -> bool {
     window.is_maximized()
 }
-
-pub fn popup_menu(_window: &Window, _menu: &tray_icon::menu::Menu) {}
 
 pub fn clock_in(_minutes: u32) -> Option<String> {
     None
@@ -64,7 +79,11 @@ pub fn configure(builder: WebViewBuilder<'_>) -> WebViewBuilder<'_> {
     builder
 }
 
-pub fn build_webview(builder: WebViewBuilder<'_>, window: &Window) -> wry::Result<WebView> {
+pub fn build_webview(
+    builder: WebViewBuilder<'_>,
+    window: &Window,
+    _place: Place,
+) -> wry::Result<WebView> {
     use tao::platform::unix::WindowExtUnix;
     use wry::WebViewBuilderExtUnix;
     builder.build_gtk(window.default_vbox().expect("window has a container"))

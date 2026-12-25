@@ -7,16 +7,18 @@
 
 use crate::settings::MINI;
 
-const PARTS: [&str; 11] = [
+const PARTS: [&str; 13] = [
     include_str!("controls.js"),
     include_str!("track.js"),
     include_str!("styles.js"),
+    include_str!("floating.js"),
     include_str!("topbar.js"),
     include_str!("mini.js"),
     include_str!("lyrics.js"),
     include_str!("equaliser.js"),
     include_str!("remote.js"),
     include_str!("browse.js"),
+    include_str!("playlists.js"),
     include_str!("health.js"),
     include_str!("start.js"),
 ];

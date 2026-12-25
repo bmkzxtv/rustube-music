@@ -1,5 +1,5 @@
-//! The parts of the app that work beside the player: the settings window, the
-//! equaliser, Discord, the phone server, lyrics and updates.
+//! The parts of the app that work beside the player: what the side panel asks
+//! for, the equaliser, Discord, the phone server, lyrics and updates.
 
 use super::App;
 use crate::{
@@ -7,46 +7,69 @@ use crate::{
     discord,
     log::log,
     lyrics::{Library, Lyrics, Song},
-    panel::{self, Ask, Panel},
+    panel::{self, Ask},
     platform,
     remote::{self, Actions, Host, Name, Order, Remote},
-    settings::Settings,
+    tray::Sleep,
     update, UserEvent,
 };
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
-use tao::event_loop::EventLoopWindowTarget;
-use wry::WebContext;
 
 const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(12 * 60 * 60);
 const DISCORD_SITE: &str = "https://discord.com/developers/applications";
 const AUTHOR_SITE: &str = "https://github.com/bmkzxtv";
 
 impl App {
-    // ------------------------------------------------------- settings window
-
-    pub(super) fn open_panel(
-        &mut self,
-        page: &'static str,
-        target: &EventLoopWindowTarget<UserEvent>,
-        context: &mut WebContext,
-    ) {
-        if let Some(panel) = &self.panel {
-            panel.focus(page);
-            return self.refresh_panel(); // the network may have changed
-        }
-        match Panel::open(target, context, &self.proxy, page) {
-            Ok(panel) => self.panel = Some(panel),
-            Err(error) => {
-                platform::show_error(&format!("The settings could not be opened.\n\n{error}"))
-            }
-        }
-    }
+    // ------------------------------------------------ what the panel asks for
 
     /// Returns true when the app should quit.
     pub(super) fn on_ask(&mut self, ask: Ask) -> bool {
         match ask {
-            Ask::Ready => {}
+            Ask::Ready => {
+                self.told_panel = Value::Null;
+                self.reveal_panel();
+                return false;
+            }
+            Ask::Close => {
+                self.close_panel();
+                return false;
+            }
+            Ask::Window { act } => return self.on_act(act),
+            Ask::Drag => {
+                if self.frameless {
+                    let _ = self.window.drag_window();
+                }
+                return false;
+            }
+            Ask::Sleep { choice } => {
+                if let Some(choice) = Sleep::from_word(&choice) {
+                    self.set_sleep(choice);
+                }
+                return false;
+            }
+            Ask::Mini => {
+                self.set_mini(!self.mini);
+                return false;
+            }
+            Ask::Lyrics => {
+                self.send(Command::ToggleLyrics);
+                return false;
+            }
+            Ask::Reload => {
+                self.reload();
+                return false;
+            }
+            Ask::Quit => return true,
+            Ask::Set { switch, on } => {
+                self.set_switch(switch, on);
+                return false;
+            }
+            Ask::Look { look, blur } => {
+                self.settings.look = look;
+                self.settings.blur = blur;
+                self.refresh_frame();
+            }
             Ask::Equaliser { on, gains } => {
                 self.settings.equaliser.on = on;
                 self.settings.equaliser.gains = gains.map(|g| g.clamp(-12.0, 12.0));
@@ -98,11 +121,20 @@ impl App {
         false
     }
 
-    /// Tells the settings window how things stand, if it is open.
+    /// Tells the side panel how things stand, if there is one.
     pub(super) fn refresh_panel(&self) {
         let Some(panel) = &self.panel else { return };
         let mut status = panel::settings_status(&self.settings);
         status["equaliser"]["failed"] = self.equaliser_failed.into();
+        status["equaliser"]["name"] = json!(self.settings.equaliser.current());
+        status["sleep"] = json!({ "choice": self.sleep.word(), "until": self.sleep_until });
+        status["switches"] = json!({
+            "close-to-tray": self.settings.close_to_tray,
+            "shortcuts": self.settings.global_shortcuts,
+            "start": platform::starts_with_system(),
+        });
+        // Without the player's page there is no button of its own to close the panel.
+        status["signin"] = self.foreign_host.is_some().into();
 
         status["phone"]["error"] = json!(self.remote_error);
         if let Some(remote) = &self.remote {
@@ -147,26 +179,35 @@ impl App {
             }
         }
 
-        let (text, kind) = match &self.discord_status {
-            _ if !self.settings.discord.on => (String::new(), ""),
-            _ if self.settings.discord.id.is_empty() => {
-                ("Save an application ID to start.".into(), "")
+        let (short, text, kind) = match &self.discord_status {
+            _ if !self.settings.discord.on => ("Off", String::new(), ""),
+            _ if self.discord_id().is_empty() => {
+                ("Needs an ID", "Save an application ID to start.".into(), "")
             }
-            _ if !discord::is_id(&self.settings.discord.id) => (
+            _ if !discord::is_id(self.discord_id()) => (
+                "Wrong ID",
                 "That is not an application ID. It has 17 to 20 digits.".into(),
                 "bad",
             ),
-            discord::Status::Off | discord::Status::Waiting => {
-                ("Waiting for Discord. Open its app on this PC.".into(), "")
-            }
+            discord::Status::Off | discord::Status::Waiting => (
+                "Waiting",
+                "Waiting for Discord. Open its app on this PC.".into(),
+                "",
+            ),
             discord::Status::Connected => (
+                "Connected",
                 "Connected. Your profile shows the song while it plays.".into(),
                 "good",
             ),
-            discord::Status::Refused(why) => (format!("Discord refused the ID: {why}"), "bad"),
+            discord::Status::Refused(why) => {
+                ("Refused", format!("Discord refused the ID: {why}"), "bad")
+            }
         };
+        status["discord"]["short"] = short.into();
         status["discord"]["text"] = text.into();
         status["discord"]["kind"] = kind.into();
+        // With one built in, a single tap is enough.
+        status["discord"]["built_in"] = (!discord::APP_ID.is_empty()).into();
 
         let (text, kind) = match &self.update {
             update::Status::Idle => (String::new(), ""),
@@ -263,11 +304,17 @@ impl App {
     }
 
     pub(super) fn apply_discord(&mut self) {
-        let Settings {
-            discord: wanted, ..
-        } = &self.settings;
-        let id = (wanted.on && discord::is_id(&wanted.id)).then(|| wanted.id.clone());
+        let id = self.discord_id();
+        let id = (self.settings.discord.on && discord::is_id(id)).then(|| id.to_owned());
         self.discord.set_id(id);
+    }
+
+    /// The person's own application ID, or the one that comes with the app.
+    fn discord_id(&self) -> &str {
+        match self.settings.discord.id.as_str() {
+            "" => discord::APP_ID,
+            own => own,
+        }
     }
 
     /// Starts, restarts or stops the phone server to match the settings.

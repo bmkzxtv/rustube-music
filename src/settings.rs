@@ -30,6 +30,31 @@ pub struct Settings {
     pub phone: Phone,
     /// Look for new versions, and install them when the app quits.
     pub auto_update: bool,
+    pub look: Look,
+    /// Only for the Floating look.
+    pub blur: Blur,
+}
+
+/// How the window looks around YouTube Music's page.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Look {
+    Floating,
+    /// Also for a name from a newer version, so that it does not spoil the file.
+    #[default]
+    #[serde(other)]
+    Black,
+}
+
+/// How much of the cover shows behind the Floating look.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Blur {
+    Off,
+    Reduced,
+    #[default]
+    #[serde(other)]
+    Full,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -142,6 +167,8 @@ impl Default for Settings {
             discord: Discord::default(),
             phone: Phone::default(),
             auto_update: true,
+            look: Look::default(),
+            blur: Blur::default(),
         }
     }
 }
@@ -254,6 +281,16 @@ mod tests {
         // It kept an address there, empty until the person typed one.
         let old: Settings = serde_json::from_str(r#"{"update_source":""}"#).unwrap();
         assert!(old.auto_update);
+    }
+
+    #[test]
+    fn an_unknown_look_does_not_lose_the_rest() {
+        let text = r#"{"look":"neon","blur":"reduced","close_to_tray":false}"#;
+        let s: Settings = serde_json::from_str(text).unwrap();
+        assert_eq!((s.look, s.blur), (Look::Black, Blur::Reduced));
+        assert!(!s.close_to_tray);
+        let floating = serde_json::to_string(&Look::Floating).unwrap();
+        assert_eq!(floating, r#""floating""#);
     }
 
     #[test]

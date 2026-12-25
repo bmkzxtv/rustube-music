@@ -1,7 +1,7 @@
 //! Creates the web view and decides what its pages may do.
 
 use crate::{
-    bridge,
+    bridge, layout,
     log::{self, log},
     nav::{self, Decision},
     page, platform, UserEvent,
@@ -125,5 +125,7 @@ fn build_once(
     for script in page::scripts_for(&host, log::enabled()) {
         builder = builder.with_initialization_script_for_main_only(script, true);
     }
-    platform::build_webview(platform::configure(builder), window)
+    let size = window.inner_size().cast::<i32>();
+    let (place, _) = layout::places((size.width, size.height), 1.0, false);
+    platform::build_webview(platform::configure(builder), window, place)
 }

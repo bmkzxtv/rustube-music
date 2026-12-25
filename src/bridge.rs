@@ -10,11 +10,18 @@ pub enum Message {
     /// The script is running in a freshly loaded page.
     Ready,
     State(PlayerState),
-    /// The menu button was clicked.
-    Menu,
+    /// The button for the side panel was clicked.
+    Panel,
+    /// Whether the top bar can do the work of a title bar.
+    Bar {
+        ready: bool,
+    },
+    Window {
+        act: Act,
+    },
     /// Switch between the mini player and the full window.
     Mini,
-    /// The mini player is being dragged.
+    /// The mini player, or the window by its top bar, is being dragged.
     Drag,
     /// "End of this song" paused the player.
     Stopped,
@@ -44,6 +51,20 @@ pub enum Message {
     Log {
         text: String,
     },
+}
+
+/// What a title bar does. Both the page and the side panel can take its place.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Act {
+    Minimize,
+    /// Or back to the normal size.
+    Maximize,
+    Close,
+    /// The menu that a right-click on a title bar opens.
+    Menu,
+    /// The upper edge is being pulled.
+    SizeTop,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -122,6 +143,10 @@ pub enum Command {
         on: bool,
         gains: [f32; 10],
     },
+    /// How the window looks and which of its parts the page has to draw.
+    Frame(serde_json::Value),
+    /// The typeface of the Floating look.
+    Font(serde_json::Value),
 }
 
 impl Command {
@@ -155,6 +180,8 @@ impl Command {
             Command::Lyrics(data) => ("lyrics", data.clone()),
             Command::Timing(id, seconds) => ("timing", json!({ "id": id, "seconds": seconds })),
             Command::Equaliser { on, gains } => ("eq", json!({ "on": on, "gains": gains })),
+            Command::Frame(data) => ("frame", data.clone()),
+            Command::Font(files) => ("font", files.clone()),
         };
         // JSON is also valid JavaScript, so nothing in it can run as code.
         format!("window.__rustube && window.__rustube('{name}', {argument})")
@@ -284,6 +311,11 @@ mod tests {
         );
         assert!(!state.art.is_empty());
         assert_eq!(parse(r#"{"type":"eq-failed"}"#), Some(Message::EqFailed));
+        assert_eq!(
+            parse(r#"{"type":"window","act":"size-top"}"#),
+            Some(Message::Window { act: Act::SizeTop })
+        );
+        assert_eq!(parse(r#"{"type":"window","act":"format-disk"}"#), None);
         assert_eq!(
             parse(r#"{"type":"lyrics","open":true}"#),
             Some(Message::Lyrics { open: true })

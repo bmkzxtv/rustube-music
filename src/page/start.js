@@ -35,6 +35,8 @@ const commands = {
   lyrics: (data) => (['missing', 'offline'].includes(data.state) ? showOwnLyrics(data) : showLyrics(data)),
   timing: ({ id, seconds }) => { if (lyrics && id === videoId()) moveLyrics(seconds); },
   eq: (settings) => setEqualiser(settings),
+  frame: (data) => applyFrame(data),
+  font: (files) => useFont(files),
   ...remoteCommands,
   ...browseCommands,
 };
@@ -63,14 +65,18 @@ window.addEventListener('keydown', (event) => {
 
 const ready = () => {
   addStyle();
-  placeButtons();
-  // The page builds its top bar late and may rebuild it.
-  setInterval(() => {
-    if (document.visibilityState !== 'visible') return;
-    addStyle();
-    placeButtons();
-  }, 1500);
   post({ type: 'ready' });
+  // The page builds its top bar late and may rebuild it.
+  let soon = 60;
+  const look = () => {
+    if (checkBar() || (soon -= 1) < 0) setInterval(() => {
+      if (document.visibilityState !== 'visible' || mini) return;
+      addStyle();
+      checkBar();
+    }, 1500);
+    else setTimeout(look, 150);
+  };
+  look();
   handOverTiming();
   report();
   setTimeout(checkHealth, 30000);

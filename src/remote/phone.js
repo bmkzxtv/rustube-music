@@ -1116,7 +1116,7 @@ $('panel').addEventListener('touchmove', () => {
 let polling = null;
 let heard = 0; // when the PC last sent news
 const listen = async () => {
-  if (!key) return notice('Scan the QR code', 'Open Rustube Music on your PC, choose Settings, then Phone, and scan the code with your camera.');
+  if (!key) return notice('Scan the QR code', 'Open Rustube Music on your PC, press the sliders button, choose Phone, then Show code, and scan it with your camera.');
   let song = null;
   for (;;) {
     polling = new AbortController();

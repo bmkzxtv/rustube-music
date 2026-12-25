@@ -19,8 +19,30 @@ const pageStyle = sheet(`
   }
   .rustube-button:hover { background: rgba(255, 255, 255, .12); }
   .rustube-button:focus-visible { outline: 2px solid #fff; }
-  .rustube-button[aria-pressed='true'] { color: #ff8a50; }
+  .rustube-button[aria-pressed='true'] { color: var(--rustube-accent, #ff9a62); }
   .rustube-button svg { display: block; width: 24px; height: 24px; }
+
+  /* The cover's colour on small details. */
+  ytmusic-player-bar #progress-bar.ytmusic-player-bar.ytmusic-player-bar { --paper-slider-active-color: var(--rustube-accent, #ff9a62); --paper-slider-knob-color: var(--rustube-accent, #ff9a62); --paper-slider-knob-start-color: var(--rustube-accent, #ff9a62); --paper-slider-knob-start-border-color: var(--rustube-accent, #ff9a62); }
+
+  /* Room for the window's three buttons at the right end of the top bar. */
+  html.rustube-buttons ytmusic-nav-bar { padding-right: calc(146px * var(--rustube-zoom, 1)) !important; }
+  html.rustube-buttons ytmusic-nav-bar .right-content.right-content { padding-right: 0 !important; right: calc(146px * var(--rustube-zoom, 1)) !important; }
+  @media (min-width: 936px) {
+    html.rustube-buttons ytmusic-nav-bar[is-search-page] ytmusic-search-box { max-width: max(180px, min(480px, calc(100vw - 720px))) !important; }
+  }
+  @media (max-width: 640px) {
+    html.rustube-buttons ytmusic-nav-bar ytmusic-logo, html.rustube-buttons ytmusic-nav-bar ytmusic-cast-button, html.rustube-buttons.rustube-black #rustube-lyrics-button { display: none !important; }
+    html.rustube-buttons ytmusic-nav-bar .left-content.left-content { width: auto !important; }
+  }
+  #rustube-window { zoom: var(--rustube-zoom, 1); }
+  #rustube-edge { display: none; position: fixed; top: 0; left: 0; right: 0; height: 5px; z-index: 2147483001; cursor: ns-resize; }
+  html.rustube-frameless:not(.rustube-maximized) #rustube-edge { display: block; }
+
+  /* Black frame: the bars around the page. Everything inside is left alone. */
+  html.rustube-black #guide-wrapper.ytmusic-app, html.rustube-black #mini-guide-background.ytmusic-app-layout,
+  html.rustube-black #nav-bar-background.ytmusic-app-layout, html.rustube-black #player-bar-background.ytmusic-app-layout,
+  html.rustube-black ytmusic-player-bar { background: #000 !important; }
 
   /* Between the top bar and the player bar. */
   #rustube-lyrics { position: fixed; top: 64px; right: 0; bottom: 72px; left: 0; z-index: 1000; }
@@ -29,6 +51,7 @@ const pageStyle = sheet(`
   #rustube-veil { position: fixed; inset: 0; z-index: 2147483646; background: #0b0b0d; pointer-events: none; }
 
   html.rustube-mini, html.rustube-mini body { overflow: hidden !important; background: #101012 !important; }
+  html.rustube-mini #rustube-backdrop { display: none; }
   html.rustube-mini body > * { visibility: hidden !important; }
   html.rustube-mini ytmusic-app { content-visibility: hidden; }
   #rustube-mini { position: fixed; top: 0; left: 0; width: __MINI_WIDTH__px; height: __MINI_HEIGHT__px; overflow: hidden; z-index: 2147483647; }
@@ -36,20 +59,20 @@ const pageStyle = sheet(`
   html.rustube-mini body > #rustube-mini { visibility: visible !important; }
 `);
 const addStyle = () => {
-  if (!document.adoptedStyleSheets.includes(pageStyle)) {
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, pageStyle];
-  }
+  const now = document.adoptedStyleSheets, floating = frame.look === 'floating';
+  if (now.includes(pageStyle) && now.includes(floatingStyle) === floating) return;
+  document.adoptedStyleSheets = [...now.filter((s) => s !== pageStyle && s !== floatingStyle), pageStyle, ...(floating ? [floatingStyle] : [])];
 };
 
 // The page forbids building elements from HTML text, so build them one by one.
-const svg = (d) => {
+const svg = (d, box = '0 0 24 24') => {
   const ns = 'http://www.w3.org/2000/svg';
   const root = document.createElementNS(ns, 'svg');
-  root.setAttribute('viewBox', '0 0 24 24');
+  root.setAttribute('viewBox', box);
   root.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', d);
-  path.setAttribute('fill', 'currentColor');
+  if (box === '0 0 24 24') path.setAttribute('fill', 'currentColor');
   root.append(path);
   return root;
 };
@@ -117,5 +140,6 @@ const icons = {
   lyrics: 'M4 5h16v2H4zM4 10h10v2H4zM4 15h7v2H4zM17 10.2v6.1a2.3 2.3 0 1 0 1.6 2.2v-5.7H21v-2.6z',
   close: 'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6L17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z',
   like: 'M2.5 10H6v11H2.5zM21.5 11.2c0-1.2-.95-2.2-2.15-2.2h-5.1l.95-4.1c.25-1.2-.5-2.4-1.75-2.4L8 9.2V21h9.3c.9 0 1.7-.6 2-1.45l2.05-6.6c.1-.3.15-1.4.15-1.75z',
+  mini: 'M3 5h18v14H3zM5 7v10h14V7zM12 11.5h5.5v4H12z',
   expand: 'M14 4h6v6h-2V7.4l-4.3 4.3-1.4-1.4L16.6 6H14zM10 20H4v-6h2v2.6l4.3-4.3 1.4 1.4L7.4 18H10z',
 };

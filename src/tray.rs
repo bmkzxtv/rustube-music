@@ -1,4 +1,4 @@
-//! The menu, shown by the tray icon and by the menu button in the window.
+//! The tray icon and its menu.
 
 use crate::{bridge, platform, settings::Settings};
 use tray_icon::{
@@ -50,7 +50,7 @@ pub enum Action {
     Mini,
     Lyrics,
     Sleep(Sleep),
-    /// Opens the settings window at this page.
+    /// Opens the side panel at this page.
     Open(&'static str),
     ShowOrHide,
     Reload,
@@ -62,7 +62,6 @@ pub enum Action {
 
 pub struct Tray {
     icon: TrayIcon,
-    pub menu: Menu,
     track: MenuItem,
     toggle: MenuItem,
     show: MenuItem,
@@ -89,6 +88,7 @@ impl Tray {
         let phone = MenuItem::new("Phone control…", true, None);
         let discord = MenuItem::new("Discord…", true, None);
         let updates = MenuItem::new("Updates…", true, None);
+        let appearance = MenuItem::new("Appearance…", true, None);
         let about = MenuItem::new("About…", true, None);
         let show = MenuItem::new("Hide window", true, None);
         let reload = MenuItem::new("Reload player", true, None);
@@ -134,6 +134,7 @@ impl Tray {
                 &shortcuts,
                 &start,
                 &line(),
+                &appearance,
                 &discord,
                 &updates,
                 &about,
@@ -170,6 +171,7 @@ impl Tray {
             (equaliser.id().clone(), Action::Open("equaliser")),
             (phone.id().clone(), Action::Open("phone")),
             (discord.id().clone(), Action::Open("discord")),
+            (appearance.id().clone(), Action::Open("appearance")),
             (updates.id().clone(), Action::Open("updates")),
             (about.id().clone(), Action::Open("about")),
             (show.id().clone(), Action::ShowOrHide),
@@ -194,7 +196,7 @@ impl Tray {
             )?,
         };
         let icon = TrayIconBuilder::new()
-            .with_menu(Box::new(menu.clone()))
+            .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .with_tooltip("Rustube Music")
             .with_icon(image)
@@ -202,7 +204,6 @@ impl Tray {
 
         Ok(Self {
             icon,
-            menu,
             track,
             toggle,
             show,
@@ -268,17 +269,10 @@ impl Tray {
         });
     }
 
-    pub fn close_to_tray_checked(&self) -> bool {
-        self.close_to_tray.is_checked()
-    }
-
-    pub fn shortcuts_checked(&self) -> bool {
-        self.shortcuts.is_checked()
-    }
-
-    /// Applies the tick to Windows, then shows what Windows actually kept.
-    pub fn apply_start_with_system(&self) {
-        self.start
-            .set_checked(platform::set_starts_with_system(self.start.is_checked()));
+    /// The side panel has the same three switches.
+    pub fn set_options(&self, close_to_tray: bool, shortcuts: bool, start: bool) {
+        self.close_to_tray.set_checked(close_to_tray);
+        self.shortcuts.set_checked(shortcuts);
+        self.start.set_checked(start);
     }
 }

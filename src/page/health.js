@@ -16,7 +16,7 @@ const NEEDED = {
     return queueItems().length > 0 && every(element, ['dispatch']) && Boolean(element.queue && element.queue.store);
   },
   'Home, Library and search on your phone': () => every((document.querySelector('ytmusic-app') || {}).networkManager, ['fetch']),
-  'The buttons at the top right': () => menuButton.isConnected,
+  'The buttons at the top right': () => panelButton.isConnected,
 };
 const missingParts = () => Object.keys(NEEDED).filter((name) => {
   try { return !NEEDED[name](); } catch { return true; }

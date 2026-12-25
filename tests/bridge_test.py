@@ -249,12 +249,12 @@ def main():
               page.evaluate("calls").count("volume:54") == 1 and "volume:0" in page.evaluate("calls")
               and page.evaluate("document.getElementById('volume-slider').value") == "0")
 
-        page.click("#rustube-menu")
-        check("the menu button sits in the top bar and works", sent(page, "menu", 100) == [{}]
+        page.click("#rustube-panel")
+        check("the panel button sits in the top bar and works", sent(page, "panel", 100) == [{}]
               and page.evaluate("document.querySelector('.right-content').firstElementChild.id") == "rustube-lyrics-button")
-        page.evaluate("document.querySelector('#rustube-menu').remove()")
+        page.evaluate("document.querySelector('#rustube-panel').remove()")
         page.wait_for_timeout(1800)
-        check("the menu button comes back if the page rebuilds its bar", page.query_selector("#rustube-menu") is not None)
+        check("the panel button comes back if the page rebuilds its bar", page.query_selector("#rustube-panel") is not None)
 
         # Mini player
         page.keyboard.press("Control+m")

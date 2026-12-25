@@ -18,6 +18,17 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
 
 ## What it does
 
+- **One top bar**: YouTube Music's own bar has the window's buttons and drags the window. On
+  Google's sign-in page, while loading, or if YouTube changes its bar, the normal title bar
+  is back, so there is always a way to close the window and to see whose page it is.
+- **Side panel** beside the player with everything in one place: sleep timer, equaliser,
+  switches, phone, appearance and updates. The sliders button at the top right opens it.
+- **Two looks**: Black frame leaves YouTube Music as it is, with black bars around it.
+  Floating tidies it up: a slim menu, one rounded card, and a small player that floats above
+  it, on a picture made from the song's cover. The player shows shuffle, repeat, like and the
+  song's menu when the mouse is on it. Under Library are your playlists with their covers:
+  a click opens one, its play button starts it. The menu button at the top left brings
+  YouTube's wide menu. The blur can be off, reduced or full.
 - Remembers your sign-in, window size and position.
 - Keeps playing from the tray when you close the window. You can turn this off.
 - **Mini player** (Ctrl+M): a small strip that stays above other windows. Drag it
@@ -33,11 +44,12 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
   Tap the cover to play or pause, swipe it to change song, pull the player down to close it.
   Covers, colours and pages move with your finger, or hold still if the phone asks for less motion.
   The menu at its top right has the sleep timer and the equaliser presets.
-- **Discord status**: shows the song as "Listening to". Needs a free application ID.
-- **Automatic updates** from this project's GitHub releases. One switch in Settings turns them off.
+- **Discord status**: shows the song as "Listening to". Needs a free application ID, unless
+  one is built in (`APP_ID` in `src/discord.rs`).
+- **Automatic updates** from this project's GitHub releases. One switch turns them off.
 - **Taskbar buttons**: previous, play/pause and next when you point at the icon.
 - **Sleep timer**: 15 minutes to 2 hours with a gentle fade, or the end of this song.
-- **Shortcuts in every app**, off until you turn them on in Settings:
+- **Shortcuts in every app**, off until you turn them on in the side panel:
 
   | Keys | Action |
   | --- | --- |
@@ -51,10 +63,9 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
   the older one.
 - Opens links to other sites in your normal browser.
 - Checks that YouTube's page still has everything Rustube Music needs. If something is
-  gone, Settings, Updates says what may not work.
+  gone, Updates in the side panel says what may not work.
 
-The menu is in two places: the tray icon (right-click) and the sliders button at
-the top right of the window.
+Playback, the sleep timer and the settings are also in the tray icon's menu (right-click).
 
 ## How it saves memory
 
@@ -62,6 +73,9 @@ the top right of the window.
 | --- | --- |
 | Open | Full speed |
 | Hidden or minimised | Drawing stops and WebView2 is asked to give memory back |
+
+The picture behind the Floating look is worked out once for each song, not while the window
+draws. A side panel that stays closed for a minute and a half gives its memory back.
 
 The page itself keeps running, so your phone, the media keys and the tray can start
 the music at any time.
@@ -119,7 +133,9 @@ publish your own version, put your repository in `SOURCE` in `src/update.rs`.
     cargo test                      # everything written in Rust, with a real phone connection
     python tests/bridge_test.py     # the page script, in Chromium (needs playwright)
     python tests/phone_test.py      # the phone page at real screen sizes
-    python tests/panel_test.py      # the settings window
+    python tests/panel_test.py      # the side panel
+    python tests/frame_test.py      # the top bar as a title bar
+    python tests/floating_test.py   # the Floating look at many window sizes
 
 ## Finding problems
 
@@ -135,12 +151,14 @@ rates. It contains no song names or account details. Change `on` to `off` when d
 | `src/app/` | Reacts to the window, menu and player, and runs the extras |
 | `src/web.rs`, `src/nav.rs` | Creates the web view and limits what pages may do |
 | `src/page/` | The script inside the page: controls, mini player, lyrics, equaliser, and the check for changes |
+| `src/page/floating.js`, `src/page/playlists.js` | The Floating look: style on top of YouTube's own page, and the playlists in its slim menu |
 | `src/bridge.rs` | Messages between the page and the app |
-| `src/panel/` | The settings window |
+| `src/panel/` | The side panel, a page of its own that YouTube's page cannot reach |
+| `src/cover.rs`, `src/font.rs`, `src/layout.rs` | The cover's colours and blurred picture, the typeface, and where the two pages lie |
 | `src/remote/` | The phone's server, its name on the network, and its page (`phone.html`, `.css`, `.js`) |
 | `src/lyrics.rs`, `src/timing.rs`, `src/discord.rs`, `src/update.rs` | One extra each |
 | `src/tray.rs` | The menu |
-| `src/platform/` | WebView2, registry, taskbar, network and other Windows calls |
+| `src/platform/` | The window's frame, WebView2, registry, taskbar, network and other Windows calls |
 | `installer/` | The Windows installer |
 
 MIT licence.

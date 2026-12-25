@@ -1,17 +1,19 @@
 //! The running app: reacts to the window, the menu and the player.
 
+mod frame;
 mod services;
 
 use crate::{
     bridge::{self, Command, Message, PlayerState},
+    cover::Colours,
     discord::{self, Discord},
     log::log,
     lyrics::{self, Song},
     nav,
-    panel::Panel,
-    platform::{self, Shell},
+    panel::{Panel, Switch},
+    platform::{self, Frame, Shell},
     remote::{Name, Remote},
-    settings::{self, Settings},
+    settings::{self, Blur, Look, Settings},
     timing::Timing,
     tray::{Action, Sleep, Tray},
     update, web, UserEvent,
@@ -24,9 +26,9 @@ use std::{
 use tao::{
     dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
     event::WindowEvent,
-    event_loop::{EventLoopProxy, EventLoopWindowTarget},
+    event_loop::EventLoopProxy,
     monitor::MonitorHandle,
-    window::{Fullscreen, Window, WindowId},
+    window::{Fullscreen, Window},
 };
 use wry::{WebContext, WebView};
 
@@ -34,16 +36,35 @@ const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(20);
 const CRASH_PAUSE: Duration = Duration::from_secs(30);
 
 pub struct App {
-    // Dropped in this order: the shell must let go of the window first.
+    // Dropped in this order: the shell and the frame must let go of the window first.
     shell: Shell,
+    frame: Frame,
     webview: WebView,
+    panel: Option<Panel>,
     window: Window,
     tray: Tray,
     proxy: EventLoopProxy<UserEvent>,
     settings: Settings,
     data_dir: PathBuf,
     player: PlayerState,
-    panel: Option<Panel>,
+    /// Whether the panel is on screen. A closed one is kept for a while.
+    panel_open: bool,
+    panel_drawn: bool,
+    panel_drop_at: Option<Instant>,
+    /// Whether YouTube's top bar can take the place of the title bar.
+    bar_ready: bool,
+    /// Whether it does.
+    frameless: bool,
+    covers: frame::Covers,
+    /// The look, blur and colours that the backdrop was last made for.
+    painted: Option<((Look, Blur, bool), Colours)>,
+    /// The backdrop as the pages get it.
+    picture: Option<String>,
+    /// What the two pages were last told about the window.
+    /// Whether the player's page has the typeface of the Floating look.
+    font_sent: bool,
+    told_page: serde_json::Value,
+    told_panel: serde_json::Value,
     equaliser_failed: bool,
     discord: Discord,
     discord_status: discord::Status,
@@ -104,6 +125,8 @@ impl App {
         data_dir: PathBuf,
         shown: bool,
     ) -> Self {
+        // The shell comes second, because it can hold back news from the frame.
+        let frame = Frame::new(&window, &webview);
         let (p, q) = (proxy.clone(), proxy.clone());
         let shell = Shell::new(
             &window,
@@ -137,14 +160,26 @@ impl App {
         let timing = Timing::load(&data_dir);
         let mut app = Self {
             shell,
+            frame,
             webview,
+            panel: None,
             window,
             tray,
             proxy,
             settings,
             data_dir,
             player: PlayerState::default(),
-            panel: None,
+            panel_open: false,
+            panel_drawn: false,
+            panel_drop_at: None,
+            bar_ready: false,
+            frameless: false,
+            covers: frame::Covers::default(),
+            painted: None,
+            picture: None,
+            font_sent: false,
+            told_page: serde_json::Value::Null,
+            told_panel: serde_json::Value::Null,
             equaliser_failed: false,
             discord,
             discord_status: discord::Status::Off,
@@ -179,6 +214,7 @@ impl App {
         };
         app.apply_discord();
         app.apply_phone();
+        app.refresh_frame();
         app
     }
 
@@ -195,20 +231,26 @@ impl App {
         if updates && Instant::now() >= self.update_check_at {
             self.check_for_update();
         }
+        self.drop_idle_panel();
         self.save_memory();
         let update_check = updates.then_some(self.update_check_at);
-        [self.sleep_at, update_check].into_iter().flatten().min()
+        [self.sleep_at, update_check, self.panel_drop_at]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// Returns true when the app should quit.
-    pub fn on_user_event(
-        &mut self,
-        event: UserEvent,
-        target: &EventLoopWindowTarget<UserEvent>,
-        context: &mut WebContext,
-    ) -> bool {
+    pub fn on_user_event(&mut self, event: UserEvent, context: &mut WebContext) -> bool {
         match event {
-            UserEvent::Player(message) => self.on_message(message),
+            UserEvent::Player(Message::Panel) => {
+                if self.panel_open {
+                    self.close_panel();
+                } else {
+                    self.open_panel("controls", context);
+                }
+            }
+            UserEvent::Player(message) => return self.on_message(message),
             UserEvent::Command(command) => {
                 log(format_args!("command {command:?}"));
                 self.send(command);
@@ -217,7 +259,10 @@ impl App {
             UserEvent::Page(url) => {
                 let (home, _) = web::player_address();
                 self.loaded = false;
+                self.bar_ready = false;
                 self.has_played = false;
+                self.told_page = serde_json::Value::Null;
+                self.font_sent = false;
                 self.foreign_host = if web::is_player_page(&url, &home) {
                     None
                 } else {
@@ -233,12 +278,13 @@ impl App {
                 }
                 // The new page reports its own state once it has loaded.
                 self.set_player(PlayerState::default());
+                self.refresh_frame();
             }
             UserEvent::Open(url) => {
                 let _ = self.webview.load_url(&url);
             }
             UserEvent::Menu(event) => match self.tray.action(event.id()) {
-                Some(Action::Open(page)) => self.open_panel(page, target, context),
+                Some(Action::Open(page)) => self.open_panel(page, context),
                 Some(action) => return self.on_action(action),
                 None => {}
             },
@@ -247,6 +293,7 @@ impl App {
             UserEvent::SecondLaunch => self.set_shown(true),
             UserEvent::Fullscreen(full) => {
                 self.fullscreen = full;
+                self.refresh_frame(); // the title bar must be back before
                 self.window
                     .set_fullscreen(full.then_some(Fullscreen::Borderless(None)));
             }
@@ -261,6 +308,7 @@ impl App {
             }
             UserEvent::Resized => {} // `tick` looks at the new state
             UserEvent::Panel(ask) => return self.on_ask(ask),
+            UserEvent::Cover(art, found) => self.on_colours(art, found),
             UserEvent::Lyrics(song, found) => self.on_lyrics(song, found),
             UserEvent::Discord(status) => {
                 log(format_args!("discord: {status:?}"));
@@ -297,7 +345,8 @@ impl App {
         false
     }
 
-    fn on_message(&mut self, message: Message) {
+    /// Returns true when the app should quit.
+    fn on_message(&mut self, message: Message) -> bool {
         match message {
             Message::Ready => {
                 log(format_args!("page ready"));
@@ -314,6 +363,9 @@ impl App {
                 }
                 self.lyrics_open = false;
                 self.loaded = true;
+                self.told_page = serde_json::Value::Null;
+                self.font_sent = false;
+                self.refresh_frame();
                 for question in std::mem::take(&mut self.held) {
                     self.send(question);
                 }
@@ -322,10 +374,16 @@ impl App {
                 log(format_args!("playing: {}", state.playing));
                 self.set_player(state);
             }
-            Message::Menu => platform::popup_menu(&self.window, &self.tray.menu),
+            Message::Panel => {} // handled where web views can be made
+            Message::Bar { ready } => {
+                log(format_args!("top bar usable: {ready}"));
+                self.bar_ready = ready;
+                self.refresh_frame();
+            }
+            Message::Window { act } => return self.on_act(act),
             Message::Mini => self.set_mini(!self.mini),
             Message::Drag => {
-                if self.mini {
+                if self.mini || self.frameless {
                     let _ = self.window.drag_window();
                 }
             }
@@ -361,6 +419,7 @@ impl App {
             }
             Message::Log { text } => log(format_args!("page: {text}")),
         }
+        false
     }
 
     fn on_action(&mut self, action: Action) -> bool {
@@ -384,15 +443,30 @@ impl App {
             Action::Sleep(choice) => self.set_sleep(choice),
             Action::Open(_) => {} // handled where windows can be made
             Action::ShowOrHide => self.set_shown(!self.webview_visible()),
-            Action::Reload => {
-                let _ = self.webview.load_url(&web::player_address().0);
-            }
+            Action::Reload => self.reload(),
             Action::CloseToTray => {
-                self.settings.close_to_tray = self.tray.close_to_tray_checked();
-                self.save_settings();
+                self.set_switch(Switch::CloseToTray, !self.settings.close_to_tray);
             }
             Action::GlobalShortcuts => {
-                let on = self.tray.shortcuts_checked();
+                self.set_switch(Switch::Shortcuts, !self.settings.global_shortcuts);
+            }
+            Action::StartWithSystem => {
+                self.set_switch(Switch::Start, !platform::starts_with_system());
+            }
+            Action::Quit => return true,
+        }
+        false
+    }
+
+    fn reload(&mut self) {
+        let _ = self.webview.load_url(&web::player_address().0);
+    }
+
+    /// Turns one of the switches that the menu and the side panel share.
+    fn set_switch(&mut self, switch: Switch, on: bool) {
+        match switch {
+            Switch::CloseToTray => self.settings.close_to_tray = on,
+            Switch::Shortcuts => {
                 let taken = self.shell.set_shortcuts(on);
                 if !taken.is_empty() {
                     platform::show_error(&format!(
@@ -401,35 +475,44 @@ impl App {
                     ));
                 }
                 self.settings.global_shortcuts = on;
-                self.save_settings();
             }
-            Action::StartWithSystem => self.tray.apply_start_with_system(),
-            Action::Quit => return true,
+            Switch::Start => {
+                platform::set_starts_with_system(on);
+            }
         }
-        false
+        self.save_settings();
+        self.tray.set_options(
+            self.settings.close_to_tray,
+            self.settings.global_shortcuts,
+            platform::starts_with_system(), // what Windows actually kept
+        );
+        self.refresh_panel();
     }
 
-    pub fn on_window_event(&mut self, id: WindowId, event: WindowEvent) -> bool {
-        if id != self.window.id() {
-            let panel_closed = matches!(event, WindowEvent::CloseRequested)
-                && self.panel.as_ref().is_some_and(|p| p.id() == id);
-            if panel_closed {
-                self.panel = None;
-                self.save_settings();
-            }
-            return false;
+    /// The close button, wherever it is. Returns true when the app should quit.
+    fn on_close(&mut self) -> bool {
+        if self.settings.close_to_tray {
+            self.set_shown(false);
         }
+        !self.settings.close_to_tray
+    }
+
+    pub fn on_window_event(&mut self, event: WindowEvent) -> bool {
         match event {
-            WindowEvent::CloseRequested => {
-                if !self.settings.close_to_tray {
-                    return true;
+            WindowEvent::CloseRequested => return self.on_close(),
+            WindowEvent::Resized(_) => {
+                self.remember_window();
+                if self.webview_visible() {
+                    self.refresh_frame(); // it may be maximised now
                 }
-                self.set_shown(false);
             }
-            WindowEvent::Resized(_) | WindowEvent::Moved(_) => self.remember_window(),
+            WindowEvent::Moved(_) => self.remember_window(),
             // Dragged to a monitor with another scale.
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } if self.mini => {
-                self.send(show_mini(scale_factor));
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                if self.mini {
+                    self.send(show_mini(scale_factor));
+                }
+                self.refresh_frame();
             }
             _ => {}
         }
@@ -452,6 +535,7 @@ impl App {
             remote.set_player(&state);
         }
         self.player = state;
+        self.look_up_colours();
         self.tell_phones(); // the lyrics' timing belongs to the song
         self.look_up_lyrics();
     }
@@ -472,6 +556,7 @@ impl App {
         self.tray.set_sleep(choice, until.as_deref());
         self.sleep_until = until;
         self.tell_phones();
+        self.refresh_panel();
     }
 
     fn set_shown(&mut self, shown: bool) {
@@ -484,6 +569,7 @@ impl App {
             self.save_memory();
             let _ = self.webview.focus();
         } else {
+            self.close_panel();
             self.save_settings();
         }
     }
@@ -494,11 +580,19 @@ impl App {
             self.tray.set_mini(self.mini);
             return;
         }
+        if mini {
+            self.close_panel();
+            // The normal title bar has to be back before the window loses it.
+            self.mini = true;
+            self.refresh_frame();
+            // From here on the page keeps the size it has.
+            self.frame.hold(true);
+            self.shell.hold_page_size(true);
+        }
         self.mini = mini;
         self.tray.set_mini(mini);
         let window = &self.window;
         if mini {
-            self.shell.hold_page_size(true);
             self.send(show_mini(window.scale_factor()));
             window.set_maximized(false);
             window.set_min_inner_size(None::<LogicalSize<f64>>);
@@ -534,9 +628,11 @@ impl App {
             }
             // The steps above still report the small size. Only the last one counts.
             self.shell.hold_page_size(false);
+            self.frame.hold(false);
             window.set_inner_size(LogicalSize::new(self.settings.width, self.settings.height));
             window.set_maximized(self.settings.maximized);
             self.send(Command::Mini(0));
+            self.refresh_frame();
             self.save_settings();
         }
     }
@@ -558,6 +654,7 @@ impl App {
             if visible {
                 self.look_up_lyrics(); // the song may have changed meanwhile
             }
+            self.refresh_frame(); // an unseen panel need not draw
         }
         // A page that nobody has seen yet may not load its first song. When the
         // app starts hidden, the page is therefore told so only once it has played.
@@ -586,10 +683,11 @@ impl App {
         if self.settings.maximized {
             return; // keep the normal size for when it is restored
         }
-        let size = self
-            .window
-            .inner_size()
-            .to_logical::<f64>(self.window.scale_factor());
+        // Without a title bar the page is taller. Its rows are not saved, or the
+        // window would grow a little with every start.
+        let mut size = self.window.inner_size();
+        size.height = size.height.saturating_sub(self.frame.gained_rows());
+        let size = size.to_logical::<f64>(self.window.scale_factor());
         if size.width >= settings::MIN_WIDTH && size.height >= settings::MIN_HEIGHT {
             self.settings.width = size.width;
             self.settings.height = size.height;

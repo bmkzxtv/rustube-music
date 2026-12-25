@@ -2,164 +2,272 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Rustube Music settings</title>
+<title>Rustube Music controls</title>
 <style>
-  :root { --accent: #ff9a62; --line: rgba(255, 255, 255, .09); --card: rgba(255, 255, 255, .045); --dim: #b4b4b4; }
+  /*__FONT__*/
+  :root { --accent: #ff9a62; --tint: #1c1c20; --picture: none; --beside: 0px; --card: #000; --box: #1b1b1d; --tile: #242428; --hover: rgba(255, 255, 255, .07); --dim: #c0c0c6; --line: rgba(255, 255, 255, .1); --bar: 64px; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { height: 100%; }
-  body { display: grid; grid-template-columns: 190px minmax(0, 1fr); background: #202020; color: #fff; font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
-  nav { padding: 14px 8px; }
-  nav button { position: relative; display: block; width: 100%; padding: 9px 14px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: left; cursor: default; }
-  nav button:hover { background: rgba(255, 255, 255, .055); }
-  nav button[aria-current] { background: rgba(255, 255, 255, .08); }
-  nav button[aria-current]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--accent); }
-  main { overflow-y: auto; padding: 18px 28px 28px 20px; scrollbar-width: thin; scrollbar-color: #6b6b6b transparent; }
-  section { display: none; }
-  section.open { display: block; }
-  h1 { margin-bottom: 4px; font: 600 26px/1.3 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-  .lead { max-width: 60ch; margin-bottom: 18px; color: var(--dim); }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 56px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
-  .row > div { min-width: 0; }
-  .note { color: var(--dim); font-size: 13px; }
-  button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; border-left: 1px solid #2a2a2a; background: #000; color: #fff; font: 14px/20px Rubik, "Segoe UI", system-ui, sans-serif; user-select: none; }
+  button, input, select { color: inherit; font: inherit; }
+  button { border: 0; background: none; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
 
-  .plain { white-space: nowrap; padding: 6px 14px; border: 1px solid var(--line); border-radius: 5px; background: rgba(255, 255, 255, .07); color: inherit; font: inherit; }
-  .plain:hover { background: rgba(255, 255, 255, .1); }
-  .plain:disabled { opacity: .4; }
-  .main { border-color: transparent; background: var(--accent); color: #1f1009; }
-  .main:hover { background: #ffab7c; }
-  .switch { appearance: none; position: relative; flex: none; width: 40px; height: 20px; border: 1px solid #9a9a9a; border-radius: 10px; background: transparent; transition: background .12s; }
-  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #d0d0d0; transition: transform .12s; }
-  .switch:checked { border-color: var(--accent); background: var(--accent); }
-  .switch:checked::after { background: #1f1009; transform: translateX(20px); }
-  .text { width: 100%; padding: 7px 11px; border: 1px solid var(--line); border-bottom-color: #9a9a9a; border-radius: 5px; background: rgba(255, 255, 255, .06); color: inherit; font: inherit; user-select: text; }
-  .text:focus { outline: none; border-bottom: 2px solid var(--accent); padding-bottom: 6px; background: #1b1b1b; }
-  .field { display: flex; gap: 8px; margin: 6px 0 14px; }
-  .status { min-height: 21px; }
+  /* Floating: one card on the picture that lies behind the player too. */
+  .floating { --card: #1f1f26; --box: rgba(255, 255, 255, .06); --tile: rgba(255, 255, 255, .1); --bar: 52px; }
+  .floating body { border: 0; background: var(--grain), linear-gradient(rgba(0, 0, 0, .15) 0 0), var(--picture) right top / calc(100vw + var(--beside)) 100vh no-repeat, var(--tint); background-size: calc(128px / var(--dots, 1)), auto, calc(100vw + var(--beside)) 100vh; }
+  .floating main { margin: 0 10px 10px 0; border-radius: 22px; }
+
+  /* As high as YouTube's top bar beside it. */
+  header { display: flex; align-items: center; flex: none; height: var(--bar); padding-left: 20px; }
+  header h1 { flex: 1; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+  #back, #close { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+  #back { margin: 0 6px 0 -12px; }
+  #close { margin-right: 12px; }
+  #back:hover, #close:hover { background: rgba(255, 255, 255, .12); }
+  #window { display: flex; align-self: flex-start; }
+  #window button { display: grid; place-items: center; width: 46px; height: 40px; padding: 0; }
+  .floating #window button { height: 52px; }
+  #window button:hover { background: rgba(255, 255, 255, .1); }
+  #window #shut:hover { background: #c42b1c; }
+  #window svg { width: 10px; height: 10px; overflow: visible; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
+  #edge { display: none; position: fixed; top: 0; left: 0; right: 0; height: 5px; z-index: 9; cursor: ns-resize; }
+
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; background: var(--card); scrollbar-width: none; }
+  section { display: flex; flex-direction: column; gap: 10px; }
+  section:not(#controls) { display: block; padding: 2px 8px 8px; }
+  h2 { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+  p { margin-bottom: 14px; }
+  .note { color: var(--dim); font-size: 13px; line-height: 19px; }
   .bad { color: #ffb0a3; }
   .good { color: #a5e0a5; }
-  ol, ul { max-width: 62ch; margin: 0 0 16px; padding-left: 22px; }
-  li { margin-bottom: 6px; }
+  .status:empty { display: none; }
   a { color: var(--accent); }
 
-  /* The curve is what you hear; the sliders under it line up with its points. */
-  .sound { padding: 14px 14px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
-  .sound.off { opacity: .5; }
-  #curve { display: block; width: 100%; height: 110px; overflow: visible; }
-  #curve .zero { stroke: rgba(255, 255, 255, .22); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
-  #curve .line { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-  #curve .under { fill: var(--accent); opacity: .16; }
-  .bands { display: grid; grid-template-columns: repeat(10, 1fr); }
-  .band { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
-  .band output { height: 18px; }
-  .band label { color: var(--dim); }
-  .band input { writing-mode: vertical-lr; direction: rtl; width: 24px; height: 150px; accent-color: var(--accent); }
-  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-  .preset { display: flex; }
-  .preset button + button { margin-left: -1px; padding: 6px 9px; border-radius: 0 5px 5px 0; color: var(--dim); }
-  .preset button:first-child:not(:last-child) { border-radius: 5px 0 0 5px; }
-  .preset [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  #keep { max-width: 380px; }
-  select.text { width: auto; max-width: 100%; }
-  select.text option { background: #2b2b2b; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 12px 0 14px; border-radius: 16px; background: var(--tile); text-align: left; transition: background .16s, color .16s; }
+  .tile:hover { box-shadow: inset 0 0 0 99px var(--hover); }
+  .tile[aria-pressed="true"] { background: var(--accent); color: #000; }
+  .tile svg { flex: none; width: 22px; height: 22px; }
+  .tile > span { min-width: 0; }
+  .tile b, .tile span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile b { font-weight: 600; }
+  .tile span span { font-size: 13px; line-height: 18px; }
 
-  .pair { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
-  #qr { width: 216px; height: 216px; border-radius: 8px; background: #fff; }
-  .app { display: flex; align-items: center; gap: 18px; margin: 14px 0 26px; }
-  #logo { flex: none; width: 72px; height: 72px; }
-  h2 { font: 600 20px/1.3 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
-  h3 { margin-bottom: 8px; font-size: 14px; }
-  .people { max-width: none; margin-bottom: 20px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); list-style: none; }
-  .people li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; margin: 0; padding: 12px 16px; }
+  .choices { display: flex; gap: 6px; }
+  .choices button, .chip { flex: 1; min-width: 0; height: 34px; padding: 0 4px; border-radius: 17px; background: rgba(255, 255, 255, .11); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background .16s, color .16s; }
+  .choices button:hover, .chip:hover { box-shadow: inset 0 0 0 99px var(--hover); }
+  .choices [aria-pressed="true"], .chip[aria-pressed="true"] { background: var(--accent); color: #000; }
+  #sleep { grid-column: 1 / -1; }
+  #sleep button:last-child { flex: 2; }
+
+  .box { border-radius: 16px; background: var(--box); }
+  .link { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 12px 0 16px; border-radius: 16px; text-align: left; }
+  .link:hover { box-shadow: inset 0 0 0 99px var(--hover); }
+  .link b { flex: 1; font-weight: 500; }
+  .link span { overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  .link > svg:last-child { flex: none; width: 18px; height: 18px; transition: transform .16s; }
+  .link:hover > svg:last-child { transform: translateX(3px); }
+  .link.tall { height: 64px; gap: 14px; }
+  .link.tall div { flex: 1; min-width: 0; }
+  .link.tall b, .link.tall span { display: block; }
+  .link.tall b, .sound-box b { font-weight: 600; }
+  .link.tall > svg:first-child { flex: none; width: 24px; height: 24px; }
+  .sound-box { padding-bottom: 14px; }
+  .sound-box .choices { margin: 14px 14px 0; }
+  #small { display: flex; justify-content: space-between; width: auto; height: 84px; margin: 2px 14px 0; padding: 0; }
+  #small i { position: relative; width: 12px; height: 84px; overflow: hidden; border-radius: 6px; background: rgba(255, 255, 255, .12); }
+  #small u { position: absolute; inset: 0; border-radius: 6px; background: var(--accent); transition: transform .25s cubic-bezier(.2, .85, .25, 1); }
+  #small.off u { background: rgba(255, 255, 255, .3); }
+  .foot { display: flex; gap: 8px; }
+  .foot button { flex: 1; height: 36px; border-radius: 18px; color: var(--dim); font-size: 13px; }
+  .foot button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+  .plain { height: 40px; padding: 0 16px; border-radius: 20px; background: rgba(255, 255, 255, .11); font-weight: 500; white-space: nowrap; }
+  .plain:hover { box-shadow: inset 0 0 0 99px var(--hover); }
+  .plain:disabled { opacity: .45; }
+  .main { background: var(--accent); color: #000; }
+  .pair { display: flex; gap: 8px; margin: 14px 0; }
+  .pair > * { flex: 1; padding: 0 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 10px; font-weight: 600; }
+  .switch { appearance: none; position: relative; flex: none; width: 44px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, .22); transition: background .14s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .16s, background .14s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(20px); background: #000; }
+  .text { width: 100%; height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 12px; background: rgba(0, 0, 0, .35); user-select: text; }
+  select.text option { background: #1c1c1c; }
+  label.above { display: block; margin-bottom: 6px; color: var(--dim); font-size: 13px; }
+
+  /* The curve is what you hear; the sliders under it line up with its points. */
+  .sound { padding: 14px 0 10px; border-radius: 16px; background: var(--box); transition: opacity .14s; }
+  .sound.off { opacity: .5; }
+  .curve { display: block; width: 100%; height: 70px; overflow: visible; }
+  .curve .zero { stroke: rgba(255, 255, 255, .2); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+  .curve .line { stroke: var(--accent); stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+  .curve .under { stroke: none; fill: var(--accent); opacity: .16; }
+  .bands { display: grid; grid-template-columns: repeat(10, 1fr); margin-top: 8px; }
+  .band { display: grid; justify-items: center; gap: 4px; min-width: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .band label { color: var(--dim); }
+  .band input { writing-mode: vertical-lr; direction: rtl; width: 24px; height: 156px; accent-color: var(--accent); }
+  .presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .own { display: flex; grid-column: span 2; }
+  .own .chip { overflow: hidden; border-radius: 17px 0 0 17px; text-overflow: ellipsis; }
+  .own .chip + .chip { flex: none; width: 34px; margin-left: 1px; border-radius: 0 17px 17px 0; }
+  #keep { display: flex; gap: 8px; }
+
+  #qr { width: 236px; height: 236px; margin: 4px auto 16px; border-radius: 16px; background: #fff; stroke: none; }
+  ol { margin: 0 0 14px; padding-left: 20px; }
+  li { margin-bottom: 6px; }
+
+  .looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
+  .looks button { padding: 8px 8px 10px; border-radius: 16px; background: var(--box); }
+  .looks button:hover { box-shadow: inset 0 0 0 99px var(--hover); }
+  .looks [aria-pressed="true"], .looks [aria-pressed="true"]:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+  .looks b { display: block; margin-top: 8px; font-weight: 600; }
+  .sample { position: relative; display: block; height: 84px; overflow: hidden; border-radius: 10px; background: #000; }
+  .sample i, .sample u { position: absolute; top: 13px; bottom: 14px; background: #242424; }
+  .sample i { left: 26%; right: 0; }
+  .sample u { display: none; }
+  .sample.cards { background: linear-gradient(rgba(0, 0, 0, .1) 0 0), var(--tint) var(--picture) center / cover; }
+  .sample.cards i, .sample.cards u { display: block; bottom: 5px; border-radius: 5px; background: rgba(0, 0, 0, .45); }
+  .sample.cards i { left: 21px; right: 5px; }
+  .sample.cards u { left: 5px; width: 12px; }
+  .sample.cards::after { content: ""; position: absolute; left: 34%; right: 18%; bottom: 10px; height: 12px; border-radius: 6px; background: radial-gradient(circle, var(--accent) 3.5px, transparent 4px), #1f1f26; }
+
+  .app { display: flex; align-items: center; gap: 16px; margin: 6px 0 22px; }
+  #logo { flex: none; width: 60px; height: 60px; stroke: none; }
+  .app h2 { margin: 0; font-size: 18px; line-height: 24px; }
+  .people { margin-bottom: 18px; padding: 0; border-radius: 16px; background: var(--box); list-style: none; }
+  .people li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 0; padding: 12px 16px; }
   .people li + li { border-top: 1px solid var(--line); }
-  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<nav>
-  <button data-page="equaliser">Equaliser</button>
-  <button data-page="phone">Phone</button>
-  <button data-page="discord">Discord</button>
-  <button data-page="updates">Updates</button>
-  <button data-page="about">About</button>
-</nav>
+<div id="edge"></div>
+<header>
+  <button id="back" aria-label="Back to controls" title="Back" hidden><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="title">Controls</h1>
+  <button id="close" aria-label="Close controls" title="Close (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div id="window" hidden>
+    <button id="minimize" aria-label="Minimise" title="Minimise" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5H10"/></svg></button>
+    <button id="maximize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path/></svg></button>
+    <button id="shut" aria-label="Close" title="Close" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0L10 10M10 0L0 10"/></svg></button>
+  </div>
+</header>
+
 <main>
-  <section id="equaliser">
-    <h1>Equaliser</h1>
-    <p class="lead">Shapes the sound of everything Rustube Music plays. Changes are heard straight away.</p>
+  <section id="controls">
+    <div class="tiles">
+      <button class="tile" id="sleep-tile" aria-expanded="false" aria-controls="sleep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><span><b>Sleep timer</b><span></span></span></button>
+      <button class="tile" id="discord-tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-7l-4 3.5V16H5z"/></svg><span><b>Discord</b><span></span></span></button>
+      <div class="choices" id="sleep" role="group" aria-label="Sleep timer" hidden></div>
+      <button class="tile" data-switch="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4zM7.5 11h.01M12 11h.01M16.5 11h.01M8 14.5h8"/></svg><span><b>Shortcuts</b><span></span></span></button>
+      <button class="tile" data-switch="close-to-tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7 7a7 7 0 1 0 10 0"/></svg><span><b>Keep playing</b><span></span></span></button>
+      <button class="tile" data-switch="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9.5h16"/></svg><span><b>Start with PC</b><span></span></span></button>
+      <button class="tile" id="updates-tile" data-go="updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2-5M17 3.5V7.5h-4"/></svg><span><b>Updates</b><span></span></span></button>
+    </div>
+    <div class="box sound-box">
+      <button class="link" data-go="equaliser"><b>Equaliser</b><span id="eq-name"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div id="small" aria-hidden="true"></div>
+      <div class="choices" id="quick"></div>
+    </div>
+    <button class="box link tall" data-go="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg><div><b>Phone</b><span id="phone-short"></span></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="box">
+      <button class="link" data-go="appearance"><b>Appearance</b><span id="look-short"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="link" data-go="about"><b>About Rustube Music</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="foot"><button id="mini" title="Ctrl+M">Mini player</button><button id="reload" title="Load YouTube Music again">Reload</button><button id="quit">Quit</button></div>
+  </section>
+
+  <section id="equaliser" hidden>
     <label class="row"><span>Use the equaliser</span><input id="eq-on" class="switch" type="checkbox"></label>
     <div class="sound" id="sound">
-      <svg id="curve" viewBox="0 0 1000 110" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="curve" id="curve" viewBox="0 0 1000 110" preserveAspectRatio="none" aria-hidden="true">
         <line class="zero" x1="0" x2="1000" y1="55" y2="55"/><path class="under"/><path class="line"/>
       </svg>
       <div class="bands" id="bands"></div>
     </div>
+    <p class="status bad" id="eq-status" style="margin: 12px 0 0"></p>
+    <h2 style="margin-top: 18px">Presets</h2>
     <div class="presets" id="presets"></div>
-    <form class="field" id="keep" hidden><input class="text" id="keep-name" maxlength="24" autocomplete="off" placeholder="Name for these settings" aria-label="Name for these settings"><button class="plain">Save preset</button></form>
-    <p class="status bad" id="eq-status"></p>
+    <form id="keep" hidden><input class="text" id="keep-name" maxlength="24" autocomplete="off" placeholder="Name for these settings" aria-label="Name for these settings"><button class="plain">Save</button></form>
   </section>
 
-  <section id="phone">
-    <h1>Phone</h1>
-    <p class="lead">YouTube Music on your phone, playing on this PC. It opens as a web page, so there is nothing to install.</p>
-    <label class="row"><div>Phone control<div class="note">Works while your phone and this PC are on the same Wi-Fi or network.</div></div><input id="phone-on" class="switch" type="checkbox"></label>
+  <section id="phone" hidden>
+    <label class="row"><span>Phone control</span><input id="phone-on" class="switch" type="checkbox"></label>
+    <p class="note">YouTube Music on your phone, playing on this PC. It works while both are on the same Wi-Fi, and there is nothing to install.</p>
     <p class="status bad" id="phone-error"></p>
-    <div class="pair" id="pair" hidden>
-      <svg id="qr" role="img" aria-label="QR code for your phone"><path fill="#000"/></svg>
-      <div>
+    <div id="pair" hidden>
+      <p class="status good" id="phone-seen"></p>
+      <button class="plain" id="reveal" style="width: 100%; margin-bottom: 16px" aria-expanded="false">Show code</button>
+      <div id="code" hidden>
+        <svg id="qr" role="img" aria-label="QR code for your phone"><path fill="#000"/></svg>
         <ol>
           <li>If Windows asks whether Rustube Music may use the network, choose Allow.</li>
           <li>Point your phone's camera at the code and open the link.</li>
           <li>To keep it handy, add the page to your home screen from the browser's Share menu.</li>
         </ol>
-        <p class="status good" id="phone-seen"></p>
-        <label for="host">Your phone opens</label>
-        <select class="text" id="host" style="margin: 5px 0 2px"></select>
-        <p class="note" style="margin-top: 10px">Page not opening? Choose the number address above, turn off any VPN, and allow Rustube Music under "Allow an app through Windows Firewall".</p>
-        <p class="note" style="margin: 10px 0 14px">Anyone on your network who has this code can control playback and see your Home and Library, but nothing else on your PC. A new code locks out every phone paired so far.</p>
-        <button class="plain" id="phone-copy">Copy link</button>
-        <button class="plain" id="phone-reset">Make a new code</button>
+        <label class="above" for="host">Your phone opens</label>
+        <select class="text" id="host"></select>
+        <div class="pair"><button class="plain" id="phone-copy">Copy link</button><button class="plain" id="phone-reset">Make a new code</button></div>
+        <p class="note">Page not opening? Choose the number address above, turn off any VPN, and allow Rustube Music under "Allow an app through Windows Firewall".</p>
+        <p class="note">Anyone on your network who has this code can control playback and see your Home and Library, but nothing else on your PC. A new code locks out every phone paired so far.</p>
       </div>
     </div>
   </section>
 
-  <section id="discord">
-    <h1>Discord</h1>
-    <p class="lead">Shows the song you are playing on your Discord profile. It disappears when you pause.</p>
-    <label class="row"><span>Show what I'm listening to</span><input id="discord-on" class="switch" type="checkbox"></label>
-    <label for="discord-id">Application ID</label>
-    <div class="field"><input class="text" id="discord-id" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="17 to 20 digits"><button class="plain" id="discord-save">Save</button></div>
-    <p class="status" id="discord-status"></p>
-    <h2 style="margin: 18px 0 6px; font-size: 15px">Getting an ID</h2>
-    <ol>
-      <li>Open Discord's developer page and sign in. <button class="plain" id="discord-site" style="margin-left: 6px">Open the page</button></li>
-      <li>Choose New Application and give it the name friends should see after "Listening to", such as YouTube Music.</li>
-      <li>Copy the Application ID from its General Information page and save it above.</li>
-    </ol>
+  <section id="appearance" hidden>
+    <div class="looks" id="looks" role="group" aria-label="Look">
+      <button data-look="black"><span class="sample"><i></i><u></u></span><b>Black frame</b></button>
+      <button data-look="floating"><span class="sample cards"><i></i><u></u></span><b>Floating</b></button>
+    </div>
+    <div id="blur-part">
+      <h2 id="blur-name">Blur</h2>
+      <div class="choices" id="blur" role="group" aria-labelledby="blur-name"><button data-blur="off">Off</button><button data-blur="reduced">Reduced</button><button data-blur="full">Full</button></div>
+      <p class="note" id="blur-note" style="margin-top: 12px"></p>
+    </div>
   </section>
 
-  <section id="updates">
-    <h1>Updates</h1>
-    <p class="lead">This is version <span id="version"></span>. New ones come from <a href="#" id="releases">github.com/bmkzxtv/rustube-music</a>.</p>
-    <label class="row"><div>Update automatically<div class="note">Looks twice a day, downloads in the background, and installs when you quit.</div></div><input id="auto-update" class="switch" type="checkbox"></label>
+  <section id="discord" hidden>
+    <label class="row"><span>Show what I'm listening to</span><input id="discord-on" class="switch" type="checkbox"></label>
+    <p class="note">Shows the song you are playing on your Discord profile. It disappears when you pause.</p>
+    <p class="status" id="discord-status"></p>
+    <label class="above" for="discord-id" id="discord-label">Application ID</label>
+    <div style="display: flex; gap: 8px; margin-bottom: 18px"><input class="text" id="discord-id" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="17 to 20 digits"><button class="plain" id="discord-save">Save</button></div>
+    <div id="discord-help">
+      <h2>Getting an ID</h2>
+      <ol>
+        <li>Open <a href="#" id="discord-site">Discord's developer page</a> and sign in.</li>
+        <li>Choose New Application and give it the name friends should see after "Listening to", such as YouTube Music.</li>
+        <li>Copy the Application ID from its General Information page and save it above.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="updates" hidden>
+    <label class="row"><span>Update automatically</span><input id="auto-update" class="switch" type="checkbox"></label>
+    <p class="note">Looks twice a day, downloads in the background, and installs when you quit.</p>
+    <p>This is version <span id="version"></span>. New ones come from <a href="#" id="releases">github.com/bmkzxtv/rustube-music</a>.</p>
     <p class="status" id="update-status"></p>
-    <div class="field"><button class="plain" id="check">Check now</button><button class="plain main" id="install" hidden>Install and restart</button></div>
+    <div class="pair"><button class="plain" id="check">Check now</button><button class="plain main" id="install" hidden>Install and restart</button></div>
     <div id="missing" hidden>
-      <p class="bad" style="margin-bottom: 6px">YouTube Music has changed its page. Until Rustube Music is updated, these may not work:</p>
+      <p class="bad">YouTube Music has changed its page. Until Rustube Music is updated, these may not work:</p>
       <ul id="missing-parts"></ul>
     </div>
   </section>
 
-  <section id="about">
-    <h1>About</h1>
+  <section id="about" hidden>
     <div class="app">
       <svg id="logo" viewBox="8 8 240 240" aria-hidden="true"><defs><linearGradient id="copper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e06a2a"/><stop offset="1" stop-color="#a03010"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#copper)"/><g fill="#fff4e6"><path d="M92 67 196 46v116h-18V87l-68 14v81H92z"/><path fill-rule="evenodd" d="M78 148a34 34 0 1 0 0 68 34 34 0 0 0 0-68zm0 23a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM166 132a30 30 0 1 0 0 60 30 30 0 0 0 0-60zm0 20a10 10 0 1 1 0 20 10 10 0 0 1 0-20z"/></g></svg>
       <div>
         <h2>Rustube Music</h2>
-        <p class="note">Version <span id="about-version"></span></p>
+        <span class="note">Version <span id="about-version"></span></span>
       </div>
     </div>
-    <h3>Made by</h3>
+    <h2>Made by</h2>
     <ul class="people">
       <li><span>Faisal Al-Mutairi</span><a href="#" id="author-site">github.com/bmkzxtv</a></li>
       <li><span>Claude</span><span class="note">Anthropic</span></li>
@@ -175,19 +283,125 @@ const post = (message) => window.ipc.postMessage(JSON.stringify(message));
 const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 let gains = BANDS.map(() => 0);
 let presets = [];
+let now = null; // what the app said last
 
-const go = (page) => {
-  for (const button of document.querySelectorAll('nav button')) {
-    const open = button.dataset.page === page;
-    if (open) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-    $(button.dataset.page).classList.toggle('open', open);
-  }
-  document.querySelector('main').scrollTop = 0;
+// ------------------------------------------------------------------- pages
+const TITLES = { controls: 'Controls', equaliser: 'Equaliser', phone: 'Phone', appearance: 'Appearance', discord: 'Discord', updates: 'Updates', about: 'About' };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const slide = (element, from, ms) => {
+  if (!calm.matches && !document.hidden) element.animate([{ opacity: 0, transform: `translateX(${from}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.2, .85, .25, 1)' });
 };
-for (const button of document.querySelectorAll('nav button')) button.onclick = () => go(button.dataset.page);
+let place = '';
+const showCode = (on) => {
+  $('code').hidden = !on;
+  $('reveal').textContent = on ? 'Hide code' : 'Show code';
+  $('reveal').setAttribute('aria-expanded', String(on));
+};
+const go = (page) => {
+  if (page === place || !TITLES[page]) return;
+  const back = page === 'controls';
+  place = page;
+  for (const name of Object.keys(TITLES)) $(name).hidden = name !== page;
+  $('title').textContent = TITLES[page];
+  $('back').hidden = back;
+  document.querySelector('main').scrollTop = 0;
+  showCode(false); // nobody should leave the code on the screen
+  showSleep(false);
+  slide($(page), back ? -26 : 26, 220);
+};
+for (const button of document.querySelectorAll('[data-go]')) button.onclick = () => { go(button.dataset.go); $('back').focus({ focusVisible: false }); };
+$('back').onclick = () => go('controls');
+$('close').onclick = () => post({ type: 'close' });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) slide($(place), 26, 260); });
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    if (place === 'controls') post({ type: 'close' });
+    else go('controls');
+  } else if (event.ctrlKey && !event.altKey && !event.shiftKey && (event.code === 'KeyM' || event.code === 'KeyL')) {
+    event.preventDefault();
+    if (!event.repeat) post({ type: event.code === 'KeyM' ? 'mini' : 'lyrics' });
+  }
+});
+window.addEventListener('contextmenu', (event) => { if (!event.target.closest('input')) event.preventDefault(); });
 
-// Equaliser. The curve is worked out with the same filters that play the sound.
+// ------------------------------------- the window's title bar, when it has none
+const askWindow = (act) => post({ type: 'window', act });
+$('minimize').onclick = () => askWindow('minimize');
+$('maximize').onclick = () => askWindow('maximize');
+$('shut').onclick = () => askWindow('close');
+$('edge').onmousedown = (event) => { if (event.button === 0) { event.preventDefault(); askWindow('size-top'); } };
+{
+  // Windows takes the mouse over when a drag starts, so wait until it is one.
+  const bar = document.querySelector('header');
+  const free = (event) => !$('window').hidden && !event.target.closest('button');
+  let pressed = null;
+  bar.addEventListener('mousedown', (event) => { pressed = event.button === 0 && free(event) ? [event.screenX, event.screenY] : null; });
+  window.addEventListener('mousemove', (event) => {
+    if (!pressed) return;
+    const far = Math.hypot(event.screenX - pressed[0], event.screenY - pressed[1]) > 4;
+    if (!(event.buttons & 1) || far) pressed = null;
+    if (far && event.buttons & 1) post({ type: 'drag' });
+  });
+  window.addEventListener('mouseup', () => { pressed = null; });
+  bar.addEventListener('dblclick', (event) => { if (free(event)) askWindow('maximize'); });
+  bar.addEventListener('contextmenu', (event) => { if (free(event)) askWindow('menu'); });
+}
+// A little grain, as behind the player: it hides the steps of a dark gradient.
+const grain = () => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  const brush = canvas.getContext('2d'), dots = brush.createImageData(128, 128);
+  for (let i = 0; i < dots.data.length; i += 4) {
+    dots.data.fill(255, i, i + 3);
+    dots.data[i + 3] = Math.random() * 4;
+  }
+  brush.putImageData(dots, 0, 0);
+  return `url("${canvas.toDataURL()}")`;
+};
+const frame = (data) => {
+  const page = document.documentElement;
+  page.classList.toggle('floating', data.look === 'floating');
+  if (data.look === 'floating' && !page.style.getPropertyValue('--grain')) page.style.setProperty('--grain', grain());
+  page.style.setProperty('--dots', String(devicePixelRatio));
+  for (const [name, value] of Object.entries({ accent: data.accent, tint: data.tint, picture: data.picture ? `url("${data.picture}")` : 'none', beside: `${data.beside || 0}px` })) page.style.setProperty(`--${name}`, value);
+  $('window').hidden = !data.frameless;
+  $('close').hidden = data.frameless;
+  $('edge').style.display = data.frameless && !data.maximized ? 'block' : 'none';
+  const label = data.maximized ? 'Restore' : 'Maximise';
+  $('maximize').title = label;
+  $('maximize').setAttribute('aria-label', label);
+  $('maximize').querySelector('path').setAttribute('d', data.maximized ? 'M.5 2.5H7.5V9.5H.5ZM2.5 2.5V.5H9.5V7.5H7.5' : 'M.5 .5H9.5V9.5H.5Z');
+};
+
+// ---------------------------------------------------------------- controls
+const press = (button, on) => button.setAttribute('aria-pressed', String(on));
+const SLEEP = [['off', 'Off', 'No sleep timer'], ['15', '15', '15 minutes'], ['30', '30', '30 minutes'], ['60', '1 h', '1 hour'], ['120', '2 h', '2 hours'], ['end', 'This song', 'At the end of this song']];
+$('sleep').append(...SLEEP.map(([choice, text, label]) => {
+  const button = Object.assign(document.createElement('button'), { textContent: text, title: label });
+  button.setAttribute('aria-label', label);
+  button.dataset.choice = choice;
+  button.onclick = () => { post({ type: 'sleep', choice }); showSleep(false); };
+  return button;
+}));
+const showSleep = (on) => {
+  if (on === $('sleep').hidden) $('sleep').hidden = !on;
+  $('sleep-tile').setAttribute('aria-expanded', String(on));
+};
+$('sleep-tile').onclick = () => showSleep($('sleep').hidden);
+for (const tile of document.querySelectorAll('[data-switch]')) {
+  tile.onclick = () => post({ type: 'set', switch: tile.dataset.switch, on: tile.getAttribute('aria-pressed') !== 'true' });
+}
+$('mini').onclick = () => post({ type: 'mini' });
+$('reload').onclick = () => post({ type: 'reload' });
+$('quit').onclick = () => post({ type: 'quit' });
+$('discord-tile').onclick = () => {
+  const { on, id, built_in, kind } = now.discord;
+  // One tap is enough, unless there is something to type or to put right.
+  if ((built_in || id) && kind !== 'bad') post({ type: 'discord', on: !on, id });
+  else go('discord');
+};
+
+// --------------------------------------------------------------- equaliser
+// The curve is worked out with the same filters that play the sound.
 const context = new OfflineAudioContext(1, 1, 48000);
 const filters = BANDS.map((frequency, i) => {
   const filter = context.createBiquadFilter();
@@ -203,13 +417,13 @@ const drawCurve = () => {
   const total = new Float32Array(STEPS + 1);
   const size = new Float32Array(STEPS + 1), phase = new Float32Array(STEPS + 1);
   filters.forEach((filter, i) => {
-    filter.gain.value = gains[i];
+    filter.gain.value = $('eq-on').checked ? gains[i] : gains[i] * 0.001;
     filter.getFrequencyResponse(points, size, phase);
     size.forEach((v, n) => { total[n] += 20 * Math.log10(v); });
   });
-  const path = Array.from(total, (db, n) => `${n ? 'L' : 'M'}${(n / STEPS * 1000).toFixed(1)} ${(55 - Math.max(-15, Math.min(15, db)) * 3.5).toFixed(1)}`).join('');
-  document.querySelector('#curve .line').setAttribute('d', path);
-  document.querySelector('#curve .under').setAttribute('d', `${path}L1000 55L0 55Z`);
+  const path = Array.from(total, (db, n) => `${n ? 'L' : 'M'}${(n / STEPS * 1000).toFixed(1)} ${(55 - Math.max(-15, Math.min(15, db)) * 3.4).toFixed(1)}`).join('');
+  document.querySelector('.curve .line').setAttribute('d', path);
+  document.querySelector('.curve .under').setAttribute('d', `${path}L1000 55L0 55Z`);
 };
 const sendEqualiser = () => post({ type: 'equaliser', on: $('eq-on').checked, gains });
 BANDS.forEach((frequency, i) => {
@@ -231,7 +445,14 @@ BANDS.forEach((frequency, i) => {
   band.append(value, slider, label);
   $('bands').append(band);
 });
+$('small').append(...BANDS.map(() => {
+  const bar = document.createElement('i');
+  bar.append(document.createElement('u'));
+  return bar;
+}));
 const drawEqualiser = () => {
+  [...$('small').children].forEach((bar, i) => { bar.firstChild.style.transform = `translateY(${(50 - gains[i] / 12 * 42).toFixed(1)}%)`; });
+  $('small').classList.toggle('off', !$('eq-on').checked);
   gains.forEach((gain, i) => {
     const slider = $(`band-${i}`);
     if (Number(slider.value) !== gain) slider.value = gain;
@@ -244,30 +465,30 @@ const drawEqualiser = () => {
 $('eq-on').onchange = () => { drawEqualiser(); sendEqualiser(); };
 const choose = (values) => { gains = values.slice(); $('eq-on').checked = true; drawEqualiser(); sendEqualiser(); };
 const drawPresets = () => {
-  let fits = false;
-  $('presets').replaceChildren(...presets.map(({ name, gains: values, own }) => {
-    const group = document.createElement('span'), button = document.createElement('button');
-    const now = values.every((value, i) => value === gains[i]);
-    fits = fits || now;
-    group.className = 'preset';
-    button.className = 'plain';
-    button.textContent = name;
-    button.setAttribute('aria-pressed', String(now));
-    button.onclick = () => choose(values);
-    group.append(button);
-    if (own) {
-      const remove = document.createElement('button');
-      remove.className = 'plain';
-      remove.textContent = '✕';
-      remove.title = `Delete ${name}`;
-      remove.setAttribute('aria-label', remove.title);
-      remove.onclick = () => post({ type: 'preset-delete', name });
-      group.append(remove);
-    }
+  const on = $('eq-on').checked;
+  const fitting = presets.find(({ gains: values }) => values.every((value, i) => value === gains[i]));
+  const chip = (preset) => {
+    const button = Object.assign(document.createElement('button'), { className: 'chip', textContent: preset.name });
+    press(button, preset === fitting && on);
+    button.onclick = () => choose(preset.gains);
+    return button;
+  };
+  $('presets').replaceChildren(...presets.map((preset) => {
+    if (!preset.own) return chip(preset);
+    const group = Object.assign(document.createElement('span'), { className: 'own' });
+    const remove = Object.assign(document.createElement('button'), { className: 'chip', textContent: '✕', title: `Delete ${preset.name}` });
+    remove.setAttribute('aria-label', remove.title);
+    remove.onclick = () => post({ type: 'preset-delete', name: preset.name });
+    group.append(chip(preset), remove);
     return group;
   }));
+  // The panel's front offers four, and the one in use if it is another.
+  const front = ['Flat', 'Bass', 'Voice', 'Night'].map((name) => presets.find((p) => p.name === name)).filter(Boolean);
+  if (on && fitting && !front.includes(fitting)) front[front.length - 1] = fitting;
+  $('quick').replaceChildren(...front.map(chip));
+  $('eq-name').textContent = !on ? 'Off' : fitting ? fitting.name : 'My own';
   // Only something new is worth a name.
-  $('keep').hidden = fits;
+  $('keep').hidden = Boolean(fitting);
 };
 $('keep').onsubmit = (event) => {
   event.preventDefault();
@@ -276,8 +497,10 @@ $('keep').onsubmit = (event) => {
   $('keep-name').value = '';
 };
 
+// ------------------------------------------------------------------- phone
 $('phone-on').onchange = () => post({ type: 'phone', on: $('phone-on').checked });
 $('phone-reset').onclick = () => post({ type: 'phone-reset' });
+$('reveal').onclick = () => showCode($('code').hidden);
 $('host').onchange = () => post({ type: 'phone-address', ip: $('host').value });
 let link = '';
 $('phone-copy').onclick = () => {
@@ -290,16 +513,25 @@ $('phone-copy').onclick = () => {
   $('phone-copy').textContent = done ? 'Copied' : 'Could not copy';
   setTimeout(() => { $('phone-copy').textContent = 'Copy link'; }, 1600);
 };
+
+// -------------------------------------------------------------- appearance
+const LOOKS = { black: 'Black frame', floating: 'Floating' };
+const BLURS = { off: 'One dark colour from the cover. The lightest choice for your PC.', reduced: 'A hint of the cover behind the cards.', full: 'The cover behind the cards, softly blurred. It is drawn once for each song and then stands still.' };
+const sendLook = (change) => post({ type: 'look', look: now.look.look, blur: now.look.blur, ...change });
+for (const button of document.querySelectorAll('[data-look]')) button.onclick = () => sendLook({ look: button.dataset.look });
+for (const button of document.querySelectorAll('[data-blur]')) button.onclick = () => sendLook({ blur: button.dataset.blur });
+
+// ------------------------------------------------- Discord, updates and about
 const sendDiscord = () => post({ type: 'discord', on: $('discord-on').checked, id: $('discord-id').value.trim() });
 $('discord-on').onchange = sendDiscord;
 $('discord-save').onclick = sendDiscord;
-$('discord-site').onclick = (event) => { event.preventDefault(); post({ type: 'open-discord-site' }); };
-$('author-site').onclick = (event) => { event.preventDefault(); post({ type: 'open-author-site' }); };
-$('releases').onclick = (event) => { event.preventDefault(); post({ type: 'open-releases' }); };
+$('discord-id').onkeydown = (event) => { if (event.key === 'Enter') sendDiscord(); };
+for (const [id, type] of [['discord-site', 'open-discord-site'], ['author-site', 'open-author-site'], ['releases', 'open-releases']]) {
+  $(id).onclick = (event) => { event.preventDefault(); post({ type }); };
+}
 $('auto-update').onchange = () => post({ type: 'auto-update', on: $('auto-update').checked });
 $('check').onclick = () => post({ type: 'update-check' });
 $('install').onclick = () => post({ type: 'update-install' });
-$('discord-id').onkeydown = (event) => { if (event.key === 'Enter') sendDiscord(); };
 
 const say = (id, text, kind = '') => { $(id).textContent = text; $(id).className = `status ${kind}`; };
 const fillField = (id, value) => { if (document.activeElement !== $(id)) $(id).value = value; };
@@ -310,6 +542,16 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 
 // Called by the app with the current state of everything.
 const show = (s) => {
+  now = s;
+  for (const button of $('sleep').children) press(button, button.dataset.choice === s.sleep.choice);
+  press($('sleep-tile'), s.sleep.choice !== 'off');
+  $('sleep-tile').querySelector('span span').textContent = s.sleep.choice === 'off' ? 'Off' : s.sleep.until ? `Until ${s.sleep.until}` : 'After this song';
+  for (const tile of document.querySelectorAll('[data-switch]')) {
+    const on = s.switches[tile.dataset.switch];
+    press(tile, on);
+    tile.querySelector('span span').textContent = !on ? 'Off' : { shortcuts: 'In every app', 'close-to-tray': 'When closed', start: 'On' }[tile.dataset.switch];
+  }
+
   presets = s.equaliser.presets;
   // A phone may have changed the sound. Never move a slider that is being held.
   if (first || !dragging) {
@@ -318,9 +560,10 @@ const show = (s) => {
   }
   first = false;
   drawEqualiser();
-  say('eq-status', s.equaliser.failed ? 'The equaliser could not connect to the player. Reload the player from the menu and try again.' : '', 'bad');
+  say('eq-status', s.equaliser.failed ? 'The equaliser could not connect to the player. Choose Reload under Controls and try again.' : '', 'bad');
 
   $('phone-on').checked = s.phone.on;
+  $('phone-short').textContent = !s.phone.on ? 'Off' : s.phone.error ? 'Not reachable' : s.phone.seen ? 'Connected' : 'Ready for your camera';
   say('phone-error', s.phone.error || '', 'bad');
   $('pair').hidden = !s.phone.qr;
   if (s.phone.qr) {
@@ -328,22 +571,37 @@ const show = (s) => {
     $('qr').setAttribute('viewBox', `${-edge} ${-edge} ${s.phone.size + edge * 2} ${s.phone.size + edge * 2}`);
     $('qr').firstChild.setAttribute('d', s.phone.qr);
     link = s.phone.link;
-    $('host').replaceChildren(...s.phone.hosts.map(({ id, network, address, now }) => new Option(network ? `${address} (${network})` : address, id, now, now)));
+    $('host').replaceChildren(...s.phone.hosts.map(({ id, network, address, now: chosen }) => new Option(network ? `${address} (${network})` : address, id, chosen, chosen)));
     say('phone-seen', s.phone.seen ? 'A phone is connected.' : '', 'good');
+  } else {
+    showCode(false);
   }
 
+  $('look-short').textContent = LOOKS[s.look.look];
+  for (const button of document.querySelectorAll('[data-look]')) press(button, button.dataset.look === s.look.look);
+  for (const button of document.querySelectorAll('[data-blur]')) press(button, button.dataset.blur === s.look.blur);
+  $('blur-part').hidden = s.look.look !== 'floating';
+  $('blur-note').textContent = BLURS[s.look.blur];
+
+  press($('discord-tile'), s.discord.on && s.discord.kind !== 'bad');
+  $('discord-tile').querySelector('span span').textContent = s.discord.short;
   $('discord-on').checked = s.discord.on;
+  $('discord-label').textContent = s.discord.built_in ? 'Your own application ID, if you want another name' : 'Application ID';
+  $('discord-help').hidden = s.discord.built_in;
   fillField('discord-id', s.discord.id);
   say('discord-status', s.discord.text, s.discord.kind);
 
   $('version').textContent = $('about-version').textContent = s.updates.version;
   $('auto-update').checked = s.updates.on;
   say('update-status', s.updates.text, s.updates.kind);
+  press($('updates-tile'), s.updates.on);
+  $('updates-tile').querySelector('span span').textContent = s.updates.ready ? 'Ready to install' : s.updates.busy ? 'Looking…' : s.updates.missing.length ? 'See what changed' : s.updates.on ? 'Automatic' : 'Off';
   $('check').disabled = s.updates.busy;
   $('install').hidden = !s.updates.ready;
   $('missing').hidden = !s.updates.missing.length;
   $('missing-parts').replaceChildren(...s.updates.missing.map((part) => Object.assign(document.createElement('li'), { textContent: part })));
 };
+window.panel = { show, frame, go };
 go('__START__');
 drawEqualiser();
 post({ type: 'ready' });

@@ -1,6 +1,6 @@
 [package]
 name = "rustube-music"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 rust-version = "1.85"
 description = "A small native shell, written in Rust, for the official YouTube Music web player"
@@ -19,6 +19,7 @@ socket2 = "0.6"
 qrcodegen = "1.8"
 sha2 = "0.11"
 getrandom = "0.4"
+zune-jpeg = "0.5"
 
 [target.'cfg(windows)'.dependencies]
 # These two must match the versions wry uses, because its COM objects are passed to them.
@@ -36,6 +37,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

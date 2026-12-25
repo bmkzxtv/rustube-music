@@ -2,7 +2,10 @@
 
 mod app;
 mod bridge;
+mod cover;
 mod discord;
+mod font;
+mod layout;
 mod log;
 mod lyrics;
 mod nav;
@@ -50,8 +53,10 @@ pub enum UserEvent {
     Crashed,
     /// The mini window was resized or minimised.
     Resized,
-    /// The settings window wants something.
+    /// The side panel wants something.
     Panel(panel::Ask),
+    /// The colours of the cover at this address.
+    Cover(String, Option<cover::Colours>),
     Lyrics(lyrics::Song, lyrics::Lyrics),
     Discord(discord::Status),
     /// A phone connected for the first time.
@@ -139,12 +144,10 @@ fn run(instance: platform::Instance, start_hidden: bool) -> Result<(), Box<dyn E
         !start_hidden,
     );
 
-    event_loop.run(move |event, target, flow| {
+    event_loop.run(move |event, _, flow| {
         let quit = match event {
-            Event::UserEvent(event) => app.on_user_event(event, target, &mut context),
-            Event::WindowEvent {
-                window_id, event, ..
-            } => app.on_window_event(window_id, event),
+            Event::UserEvent(event) => app.on_user_event(event, &mut context),
+            Event::WindowEvent { event, .. } => app.on_window_event(event),
             Event::LoopDestroyed => {
                 app.finish();
                 return;

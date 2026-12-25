@@ -1,23 +1,59 @@
-//! The settings window. It is a page of our own in a separate window, so the
-//! YouTube Music page cannot reach it.
+//! The side panel with all settings. It is a page of our own in its own web view
+//! beside the player, so the YouTube Music page can neither read it, for example
+//! the phone's key, nor press anything in it.
 
-use crate::{platform, settings::Settings, UserEvent};
+use crate::{
+    bridge::Act,
+    font,
+    layout::Place,
+    platform,
+    settings::{Blur, Look, Settings},
+    UserEvent,
+};
 use serde::Deserialize;
 use serde_json::Value;
-use tao::{
-    dpi::LogicalSize,
-    event_loop::{EventLoopProxy, EventLoopWindowTarget},
-    window::{Theme, Window, WindowBuilder, WindowId},
-};
+use tao::{event_loop::EventLoopProxy, window::Window};
 use wry::{WebContext, WebView, WebViewBuilder};
 
 const PAGE: &str = include_str!("panel.html");
 
-/// What the settings page may ask for.
+/// The panel's switches that the tray's menu has too.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Switch {
+    CloseToTray,
+    Shortcuts,
+    Start,
+}
+
+/// What the panel may ask for.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Ask {
     Ready,
+    /// Away with the panel.
+    Close,
+    Window {
+        act: Act,
+    },
+    /// The window is dragged by the panel's upper end.
+    Drag,
+    /// `off`, `end`, or a number of minutes.
+    Sleep {
+        choice: String,
+    },
+    Mini,
+    Lyrics,
+    Reload,
+    Quit,
+    Set {
+        switch: Switch,
+        on: bool,
+    },
+    Look {
+        look: Look,
+        blur: Blur,
+    },
     Equaliser {
         on: bool,
         gains: [f32; 10],
@@ -56,30 +92,27 @@ pub enum Ask {
 }
 
 pub struct Panel {
-    // The web view must go before its window.
     webview: WebView,
-    window: Window,
 }
 
 impl Panel {
     pub fn open(
-        target: &EventLoopWindowTarget<UserEvent>,
+        window: &Window,
         context: &mut WebContext,
         proxy: &EventLoopProxy<UserEvent>,
         page: &str,
-    ) -> Result<Self, Box<dyn std::error::Error>> {
-        let window = WindowBuilder::new()
-            .with_title("Rustube Music settings")
-            .with_window_icon(platform::window_icon())
-            .with_theme(Some(Theme::Dark))
-            .with_background_color((32, 32, 32, 255))
-            .with_inner_size(LogicalSize::new(800.0, 660.0))
-            .with_min_inner_size(LogicalSize::new(620.0, 480.0))
-            .build(target)?;
+        place: Place,
+    ) -> wry::Result<Self> {
         let proxy = proxy.clone();
         let builder = WebViewBuilder::new_with_web_context(context)
-            .with_html(PAGE.replace("__START__", page))
-            .with_background_color((32, 32, 32, 255))
+            .with_html(
+                PAGE.replace("__START__", page)
+                    .replace("/*__FONT__*/", &font::css()),
+            )
+            .with_background_color((0, 0, 0, 255))
+            // It appears when its page is ready, not white before that.
+            .with_visible(false)
+            .with_focused(false)
             // Nothing here leads anywhere else.
             .with_navigation_handler(|url| url.starts_with("about:") || url.starts_with("data:"))
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
@@ -88,24 +121,36 @@ impl Panel {
                     let _ = proxy.send_event(UserEvent::Panel(ask));
                 }
             });
-        let webview = platform::build_webview(platform::configure(builder), &window)?;
-        Ok(Self { webview, window })
+        let webview = platform::build_webview(platform::configure(builder), window, place)?;
+        Ok(Self { webview })
     }
 
-    pub fn id(&self) -> WindowId {
-        self.window.id()
+    pub fn webview(&self) -> &WebView {
+        &self.webview
     }
 
     pub fn show(&self, status: &Value) {
-        let _ = self.webview.evaluate_script(&format!("show({status})"));
+        self.call("show", status);
     }
 
-    pub fn focus(&self, page: &str) {
-        self.window.set_minimized(false);
-        self.window.set_focus();
+    /// The window's looks: the same data that the player's page gets.
+    pub fn show_frame(&self, frame: &Value) {
+        self.call("frame", frame);
+    }
+
+    pub fn go(&self, page: &str) {
+        self.call("go", &Value::from(page));
+    }
+
+    pub fn set_visible(&self, visible: bool) {
+        let _ = self.webview.set_visible(visible);
+    }
+
+    fn call(&self, function: &str, argument: &Value) {
+        // JSON is also valid JavaScript, so nothing in it can run as code.
         let _ = self
             .webview
-            .evaluate_script(&format!("go({})", Value::from(page)));
+            .evaluate_script(&format!("window.panel && panel.{function}({argument})"));
     }
 }
 
@@ -123,6 +168,7 @@ pub fn settings_status(settings: &Settings) -> Value {
     serde_json::json!({
         "equaliser": { "on": equaliser.on, "gains": equaliser.gains, "presets": presets },
         "discord": { "on": settings.discord.on, "id": settings.discord.id },
+        "look": { "look": settings.look, "blur": settings.blur },
         "phone": { "on": settings.phone.on },
         "updates": { "on": settings.auto_update, "version": crate::update::CURRENT },
     })
@@ -144,6 +190,20 @@ mod tests {
             Some(Ask::OpenDiscordSite)
         );
         assert_eq!(read(r#"{"type":"open","url":"https://x"}"#), None);
+        assert_eq!(
+            read(r#"{"type":"look","look":"floating","blur":"reduced"}"#),
+            Some(Ask::Look {
+                look: Look::Floating,
+                blur: Blur::Reduced
+            })
+        );
+        assert_eq!(
+            read(r#"{"type":"set","switch":"close-to-tray","on":false}"#),
+            Some(Ask::Set {
+                switch: Switch::CloseToTray,
+                on: false
+            })
+        );
         assert!(
             read(r#"{"type":"equaliser","on":true,"gains":[0,0,0,0,0,0,0,0,0,3.5]}"#).is_some()
         );

@@ -1,6 +1,8 @@
 // Part of the script that runs inside the YouTube Music page. See mod.rs.
 
-// The two buttons Rustube Music adds to the top bar.
+// The buttons Rustube Music adds to YouTube's bars. The top bar also does the work
+// of the window's title bar: minimise, maximise and close at its right end, and
+// dragging the window by its empty parts.
 
 const topButton = (id, icon, label, action) => {
   const button = make('button', { id, type: 'button', title: label, className: 'rustube-button' }, svg(icon));
@@ -11,11 +13,185 @@ const topButton = (id, icon, label, action) => {
   });
   return button;
 };
-const menuButton = topButton('rustube-menu', icons.menu, 'Rustube Music menu', () => post({ type: 'menu' }));
+const panelButton = topButton('rustube-panel', icons.menu, 'Rustube Music controls', () => post({ type: 'panel' }));
 const lyricsButton = topButton('rustube-lyrics-button', icons.lyrics, 'Lyrics (Ctrl+L)', () => toggleLyrics());
+const miniButton = topButton('rustube-mini-button', icons.mini, 'Mini player (Ctrl+M)', () => post({ type: 'mini' }));
 
-const placeButtons = () => {
-  if (menuButton.isConnected && lyricsButton.isConnected) return;
-  const bar = document.querySelector('ytmusic-nav-bar .right-content, ytmusic-nav-bar #right-content');
-  if (bar) bar.prepend(lyricsButton, menuButton);
+// What the app last said about the window: { frameless, buttons, maximized,
+// panel, look, scale, beside, accent, tint, picture }.
+let frame = {};
+
+const askWindow = (act) => post({ type: 'window', act });
+
+// The window's own three buttons lie above the page, not inside YouTube's bar, so
+// they work whatever it does with the bar.
+const windowButtons = (() => {
+  const host = make('div', { id: 'rustube-window' });
+  const root = host.attachShadow({ mode: 'closed' });
+  root.adoptedStyleSheets = [sheet(`
+    :host { position: fixed; top: 0; right: 0; z-index: 2147483000; display: none; }
+    :host(.shown) { display: flex; }
+    button { display: grid; place-items: center; width: 46px; height: var(--rb-button, 40px); padding: 0; border: 0; background: none; color: #fff; cursor: default; }
+    button:hover { background: rgba(255, 255, 255, .1); }
+    button:active { background: rgba(255, 255, 255, .06); }
+    button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+    .close:hover { background: #c42b1c; }
+    .close:active { background: #b3271a; }
+    svg { width: 10px; height: 10px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1; }
+  `)];
+  const button = (name, label, act) => {
+    const b = make('button', { type: 'button', className: name, title: label, tabIndex: -1 });
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => askWindow(act));
+    root.append(b);
+    return b;
+  };
+  button('minimize', 'Minimise', 'minimize').append(svg('M0 5.5H10', '0 0 10 10'));
+  const size = button('maximize', '', 'maximize');
+  button('close', 'Close', 'close').append(svg('M0 0L10 10M10 0L0 10', '0 0 10 10'));
+  return {
+    host,
+    draw() {
+      const label = frame.maximized ? 'Restore' : 'Maximise';
+      size.title = label;
+      size.setAttribute('aria-label', label);
+      size.replaceChildren(svg(frame.maximized ? 'M.5 2.5H7.5V9.5H.5ZM2.5 2.5V.5H9.5V7.5H7.5' : 'M.5 .5H9.5V9.5H.5Z', '0 0 10 10'));
+      host.classList.toggle('shown', Boolean(frame.frameless && frame.buttons));
+    },
+  };
+})();
+
+// The window's upper edge is under the page, so the page has to offer it.
+const topEdge = make('div', { id: 'rustube-edge' });
+topEdge.addEventListener('mousedown', (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  askWindow('size-top');
+});
+
+const backdrop = make('div', { id: 'rustube-backdrop' });
+
+// A little grain, always the same. Without it a dark and very wide gradient shows
+// its steps as stripes.
+let grainPicture = '';
+const grain = () => {
+  if (!grainPicture) {
+    const size = 128;
+    const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+    const brush = canvas.getContext('2d'), dots = brush.createImageData(size, size);
+    for (let i = 0; i < dots.data.length; i += 4) {
+      dots.data.fill(255, i, i + 3);
+      dots.data[i + 3] = Math.random() * 4;
+    }
+    brush.putImageData(dots, 0, 0);
+    grainPicture = `url("${canvas.toDataURL()}")`;
+  }
+  return grainPicture;
 };
+
+// Ctrl+plus and minus make the whole page larger, but not the window's buttons.
+const keepSize = () => {
+  document.documentElement.style.setProperty('--rustube-zoom', String((frame.scale || 1) / devicePixelRatio));
+  document.documentElement.style.setProperty('--rustube-dots', String(devicePixelRatio));
+};
+window.addEventListener('resize', keepSize);
+
+const applyFrame = (data) => {
+  frame = data;
+  const page = document.documentElement;
+  const floating = data.look === 'floating';
+  page.classList.toggle('rustube-frameless', Boolean(data.frameless));
+  page.classList.toggle('rustube-buttons', Boolean(data.frameless && data.buttons));
+  page.classList.toggle('rustube-floating', floating);
+  page.classList.toggle('rustube-black', !floating);
+  page.classList.toggle('rustube-maximized', Boolean(data.maximized));
+  addStyle();
+  const values = { accent: data.accent, tint: data.tint, right: `${data.beside || 0}px`, picture: data.picture ? `url("${data.picture}")` : 'none' };
+  if (floating) values.grain = grain();
+  for (const [name, value] of Object.entries(values)) page.style.setProperty(`--rustube-${name}`, value);
+  keepSize();
+  panelButton.setAttribute('aria-pressed', String(Boolean(data.panel)));
+  windowButtons.draw();
+  placeButtons();
+};
+
+const navBar = () => document.querySelector('ytmusic-nav-bar');
+const placeButtons = () => {
+  const floating = frame.look === 'floating';
+  const bar = document.querySelector('ytmusic-nav-bar .right-content, ytmusic-nav-bar #right-content');
+  const keys = floating && document.querySelector('ytmusic-player-bar .right-controls-buttons');
+  if (bar && !bar.contains(panelButton)) bar.prepend(panelButton);
+  if (keys) {
+    if (!keys.contains(miniButton)) keys.append(lyricsButton, miniButton);
+    const player = keys.closest('ytmusic-player-bar');
+    if (hoverTime.parentNode !== player) player.append(hoverTime);
+  } else {
+    miniButton.remove();
+    hoverTime.remove();
+    if (bar && !bar.contains(lyricsButton)) bar.prepend(lyricsButton);
+  }
+  if (!document.body) return;
+  for (const part of [windowButtons.host, topEdge]) if (!part.isConnected) document.body.append(part);
+  for (const part of [backdrop, front, scrollBar]) {
+    if (floating !== part.isConnected) {
+      if (floating) document.body.append(part);
+      else part.remove();
+    }
+  }
+  if (floating) setMenu();
+  placePlaylists(floating);
+};
+
+// Without a bar along the top there would be no place for the window's buttons and
+// nothing to drag, so the app then brings the normal title bar back.
+const barWorks = () => {
+  const bar = navBar();
+  if (!bar || !panelButton.isConnected) return false;
+  const box = bar.getBoundingClientRect(), own = panelButton.getBoundingClientRect();
+  return box.top < 3 && box.height > 39 && box.height < 121 && box.width > innerWidth * 0.9
+    && own.width > 20 && own.left >= 0 && own.right <= innerWidth && own.bottom <= box.bottom + 1;
+};
+let barWorked = null;
+const checkBar = () => {
+  placeButtons();
+  const works = barWorks();
+  if (works !== barWorked) {
+    barWorked = works;
+    post({ type: 'bar', ready: works });
+  }
+  return works;
+};
+
+// Windows takes the mouse over when a drag starts, so wait until it is one.
+// Otherwise it would swallow the second click of a double-click.
+const dragBy = (element, free, onDouble) => {
+  let pressed = null;
+  element.addEventListener('mousedown', (event) => {
+    pressed = null;
+    if (event.button !== 0 || !free(event)) return;
+    pressed = [event.screenX, event.screenY];
+  });
+  element.addEventListener('mousemove', (event) => {
+    if (!pressed) return;
+    if (!(event.buttons & 1)) {
+      pressed = null;
+    } else if (Math.hypot(event.screenX - pressed[0], event.screenY - pressed[1]) > 4) {
+      pressed = null;
+      post({ type: 'drag' });
+    }
+  });
+  element.addEventListener('mouseup', () => { pressed = null; });
+  element.addEventListener('dblclick', (event) => { if (free(event)) onDouble(); });
+};
+const USED = 'a, button, input, textarea, [role="button"], [role="link"], [role="combobox"], ytmusic-search-box, ytmusic-logo, yt-icon-button, ytmusic-cast-button, ytmusic-settings-button';
+const onEmptyBar = (event) => {
+  if (!frame.frameless) return false;
+  const path = event.composedPath().filter((part) => part instanceof Element);
+  return path.some((part) => part.localName === 'ytmusic-nav-bar') && !path.some((part) => part.matches(USED));
+};
+dragBy(window, onEmptyBar, () => askWindow('maximize'));
+window.addEventListener('contextmenu', (event) => {
+  if (!onEmptyBar(event)) return;
+  event.preventDefault();
+  askWindow('menu');
+});

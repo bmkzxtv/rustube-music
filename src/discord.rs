@@ -315,6 +315,11 @@ fn activity(player: &PlayerState, now: f64) -> Option<Value> {
 }
 
 /// Discord application ids are long numbers.
+/// The application that everybody uses who has not saved one of their own. Its
+/// name is what friends see after "Listening to". An ID like this is public.
+/// Empty until the application exists: then the panel asks for one.
+pub const APP_ID: &str = "";
+
 pub fn is_id(id: &str) -> bool {
     (17..=20).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
 }

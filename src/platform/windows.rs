@@ -1,11 +1,15 @@
+use crate::layout::Place;
 use std::{
     ffi::c_void,
     net::Ipv4Addr,
     os::windows::{ffi::OsStrExt, fs::MetadataExt},
     time::Duration,
 };
-use tao::{dpi::PhysicalPosition, platform::windows::WindowExtWindows, window::Window};
-use tray_icon::menu::ContextMenu;
+use tao::{
+    dpi::{PhysicalPosition, PhysicalSize},
+    platform::windows::WindowExtWindows,
+    window::Window,
+};
 use url::Url;
 use webview2_com::{
     ContainsFullScreenElementChangedEventHandler,
@@ -67,12 +71,15 @@ use windows::{
     },
 };
 use wry::{
-    MemoryUsageLevel, ScrollBarStyle, WebView, WebViewBuilder, WebViewBuilderExtWindows,
+    MemoryUsageLevel, Rect, ScrollBarStyle, WebView, WebViewBuilder, WebViewBuilderExtWindows,
     WebViewExtWindows,
 };
 
+#[path = "windows_frame.rs"]
+mod frame;
 #[path = "windows_shell.rs"]
 mod shell;
+pub use frame::Frame;
 pub use shell::Shell;
 
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
@@ -459,14 +466,6 @@ pub fn is_maximized(window: &Window) -> bool {
     unsafe { IsZoomed(HWND(window.hwnd() as *mut c_void)).as_bool() }
 }
 
-/// Opens the tray menu at the mouse pointer. Returns after it closes; the
-/// choice arrives as a normal menu event.
-pub fn popup_menu(window: &Window, menu: &tray_icon::menu::Menu) {
-    unsafe {
-        menu.show_context_menu_for_hwnd(window.hwnd(), None);
-    }
-}
-
 /// The clock time this many minutes from now, such as `23:45`.
 pub fn clock_in(minutes: u32) -> Option<String> {
     let now = unsafe { GetLocalTime() };
@@ -474,8 +473,17 @@ pub fn clock_in(minutes: u32) -> Option<String> {
     Some(format!("{:02}:{:02}", total / 60 % 24, total % 60))
 }
 
-pub fn build_webview(builder: WebViewBuilder<'_>, window: &Window) -> wry::Result<WebView> {
-    builder.build(window)
+/// Puts a page into the window. `Frame` looks after its place from then on.
+pub fn build_webview(
+    builder: WebViewBuilder<'_>,
+    window: &Window,
+    place: Place,
+) -> wry::Result<WebView> {
+    let bounds = Rect {
+        position: PhysicalPosition::new(place.x, place.y).into(),
+        size: PhysicalSize::new(place.width, place.height).into(),
+    };
+    builder.with_bounds(bounds).build_as_child(window)
 }
 
 /// Asks a running Rustune to quit, and waits up to 10 seconds until it has.

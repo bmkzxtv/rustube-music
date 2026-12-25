@@ -19,12 +19,12 @@ const buildLyrics = () => {
   const host = make('div', { id: 'rustube-lyrics' });
   const root = host.attachShadow({ mode: 'closed' });
   root.adoptedStyleSheets = [sheet(`
-    :host { font-family: "YouTube Sans", Roboto, "Segoe UI", sans-serif; color: #fff; overflow: hidden; }
+    :host { font-family: var(--rb-font, "YouTube Sans"), Roboto, "Segoe UI", sans-serif; color: #fff; overflow: hidden; }
     /* Not on :host, where the page's own "background: transparent" wins. */
     .view { position: absolute; inset: 0; background: #0b0b0d; }
     .backdrop { position: absolute; inset: -80px; }
     .backdrop div { position: absolute; inset: 0; background: center / cover; filter: blur(60px) brightness(.34) saturate(1.4); }
-    .scroll { position: absolute; inset: 56px 0 0; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); }
+    .scroll { position: absolute; inset: 56px 0 var(--rb-tail, 0px); overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); }
     .lines { box-sizing: border-box; max-width: 860px; margin: 0 auto; padding: 34vh 40px 44vh; }
     .line { display: block; width: 100%; margin: 0; padding: 9px 0; border: 0; background: none; color: inherit; font: inherit;
       font-size: clamp(22px, 2.7vw, 36px); font-weight: 700; line-height: 1.3; text-align: start; opacity: .34; cursor: pointer;
@@ -38,15 +38,15 @@ const buildLyrics = () => {
     .message { position: absolute; inset: 0; display: grid; place-content: center; padding: 40px; text-align: center; font-size: 20px; line-height: 1.5; }
     .message:empty { display: none; }
     .tools { position: absolute; top: 16px; right: 20px; display: flex; align-items: center; gap: 4px; }
-    .tools button { height: 36px; min-width: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: rgba(255,255,255,.1); color: #fff; font: 500 14px Roboto, "Segoe UI", sans-serif; cursor: pointer; }
+    .tools button { height: 36px; min-width: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: rgba(255,255,255,.1); color: #fff; font: 500 14px var(--rb-font, Roboto), "Segoe UI", sans-serif; cursor: pointer; }
     .tools button:hover { background: rgba(255,255,255,.2); }
     .tools button:focus-visible { outline: 2px solid #fff; }
     .tools .close { padding: 0 7px; }
     .tools svg { display: block; width: 22px; height: 22px; }
-    .shift { min-width: 52px; text-align: center; font: 14px Roboto, "Segoe UI", sans-serif; opacity: .8; }
+    .shift { min-width: 52px; text-align: center; font: 14px var(--rb-font, Roboto), "Segoe UI", sans-serif; opacity: .8; }
     .timing { display: none; align-items: center; gap: 4px; margin-right: 8px; }
     .synced .timing { display: flex; }
-    .source { position: absolute; bottom: 12px; left: 20px; font: 13px Roboto, "Segoe UI", sans-serif; opacity: .55; }
+    .source { position: absolute; bottom: calc(12px + var(--rb-tail, 0px)); left: 20px; font: 13px var(--rb-font, Roboto), "Segoe UI", sans-serif; opacity: .55; }
     @media (prefers-reduced-motion: reduce) { .line { transition: none; } }
   `)];
   const button = (label, title, action, ...content) => {
