@@ -22,15 +22,18 @@ const buildLyrics = () => {
     :host { font-family: "YouTube Sans", Roboto, "Segoe UI", sans-serif; color: #fff; overflow: hidden; }
     /* Not on :host, where the page's own "background: transparent" wins. */
     .view { position: absolute; inset: 0; background: #0b0b0d; }
-    .backdrop { position: absolute; inset: -80px; background: center / cover; filter: blur(60px) brightness(.34) saturate(1.4); }
+    .backdrop { position: absolute; inset: -80px; }
+    .backdrop div { position: absolute; inset: 0; background: center / cover; filter: blur(60px) brightness(.34) saturate(1.4); }
     .scroll { position: absolute; inset: 56px 0 0; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); }
     .lines { box-sizing: border-box; max-width: 860px; margin: 0 auto; padding: 34vh 40px 44vh; }
     .line { display: block; width: 100%; margin: 0; padding: 9px 0; border: 0; background: none; color: inherit; font: inherit;
-      font-size: clamp(22px, 2.7vw, 36px); font-weight: 700; line-height: 1.3; text-align: start; opacity: .34; cursor: pointer; transition: opacity .25s; }
+      font-size: clamp(22px, 2.7vw, 36px); font-weight: 700; line-height: 1.3; text-align: start; opacity: .34; cursor: pointer;
+      transform: scale(.93); transform-origin: left center; transition: opacity .35s, transform .62s cubic-bezier(.2, .85, .25, 1); }
+    .line:dir(rtl) { transform-origin: right center; }
     .line:hover { opacity: .7; }
-    .line.now { opacity: 1; }
+    .line.now { opacity: 1; transform: none; }
     .line:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-    .plain .line { font-size: 20px; font-weight: 500; opacity: .92; cursor: default; padding: 4px 0; }
+    .plain .line { font-size: 20px; font-weight: 500; opacity: .92; cursor: default; padding: 4px 0; transform: none; }
     .plain .lines { padding-top: 34px; }
     .message { position: absolute; inset: 0; display: grid; place-content: center; padding: 40px; text-align: center; font-size: 20px; line-height: 1.5; }
     .message:empty { display: none; }
@@ -83,7 +86,7 @@ const buildLyrics = () => {
       close));
   // Stop following for a moment when the person scrolls by hand.
   for (const type of ['wheel', 'touchmove']) {
-    view.scroll.addEventListener(type, () => { view.touched = Date.now(); }, { passive: true });
+    view.scroll.addEventListener(type, () => { view.touched = Date.now(); stop(view.lines); }, { passive: true });
   }
   root.append(view.box);
   return view;
@@ -98,7 +101,9 @@ const moveLyrics = (seconds) => {
 
 const drawBackdrop = () => {
   const cover = artwork();
-  lyrics.backdrop.style.backgroundImage = cover ? `url(${JSON.stringify(cover)})` : '';
+  const layer = make('div');
+  if (cover) layer.style.backgroundImage = `url(${JSON.stringify(cover)})`;
+  blend(lyrics.backdrop, layer, cover, 700);
 };
 
 const showMessage = (text) => {
@@ -169,16 +174,14 @@ const followLyrics = () => {
   while (index + 1 < lyrics.times.length && lyrics.times[index + 1] <= now) index += 1;
   if (index !== lyrics.current) {
     const lines = lyrics.lines.children;
+    const fresh = lyrics.current === -2; // they have only just come
     if (lines[lyrics.current]) lines[lyrics.current].classList.remove('now');
     lyrics.current = index;
     if (lines[index]) lines[index].classList.add('now');
     if (Date.now() - lyrics.touched > 4000) {
-      const target = lines[Math.max(index, 0)];
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      lyrics.scroll.scrollTo({
-        top: target.offsetTop - lyrics.scroll.clientHeight * 0.38,
-        behavior: calm ? 'auto' : 'smooth',
-      });
+      const top = lines[Math.max(index, 0)].offsetTop - lyrics.scroll.clientHeight * 0.38;
+      if (fresh) lyrics.scroll.scrollTop = top;
+      else glide(lyrics.scroll, lyrics.lines, top);
     }
   }
   // Wake exactly when the next line starts.
@@ -196,13 +199,17 @@ const toggleLyrics = (on = !lyrics) => {
   if (on) {
     lyrics = buildLyrics();
     document.body.append(lyrics.host);
+    animate(lyrics.host, FADE_IN, 220, 'ease');
+    animate(lyrics.scroll, [{ transform: 'translateY(26px)' }, { transform: 'none' }], 420);
     drawBackdrop();
     const { title, live } = track();
     showLyrics({ state: live ? 'live' : title ? 'loading' : 'idle' });
   } else {
     clearTimeout(lyrics.timer);
-    lyrics.host.remove();
+    const { host } = lyrics;
     lyrics = null;
+    host.style.pointerEvents = 'none';
+    animate(host, [{ opacity: 1 }, { opacity: 0 }], 160, 'ease-in', 'forwards').then(() => host.remove());
   }
   lyricsButton.setAttribute('aria-pressed', String(on));
   post({ type: 'lyrics', open: on });

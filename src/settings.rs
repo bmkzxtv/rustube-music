@@ -28,8 +28,8 @@ pub struct Settings {
     pub equaliser: Equaliser,
     pub discord: Discord,
     pub phone: Phone,
-    /// `owner/name` of the GitHub repository that new versions come from.
-    pub update_source: String,
+    /// Look for new versions, and install them when the app quits.
+    pub auto_update: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -141,7 +141,7 @@ impl Default for Settings {
             equaliser: Equaliser::default(),
             discord: Discord::default(),
             phone: Phone::default(),
-            update_source: String::new(),
+            auto_update: true,
         }
     }
 }
@@ -247,6 +247,13 @@ mod tests {
         assert_eq!(folder_in(&base), new);
         assert_eq!(fs::read(new.join("settings.json")).unwrap(), b"mine");
         fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn updates_are_on_after_version_0_7() {
+        // It kept an address there, empty until the person typed one.
+        let old: Settings = serde_json::from_str(r#"{"update_source":""}"#).unwrap();
+        assert!(old.auto_update);
     }
 
     #[test]

@@ -30,10 +30,11 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
 - **Phone control**: scan a QR code and use YouTube Music on your phone while it plays on the PC: Home,
   Explore, Library, search, albums, artists, playlists, the queue, lyrics and the player. Same network only.
   The phone opens `rustube.local`, which stays right when the router gives the PC another address.
-  Tap the cover to play or pause, swipe it to change song, swipe it down to close the player.
+  Tap the cover to play or pause, swipe it to change song, pull the player down to close it.
+  Covers, colours and pages move with your finger, or hold still if the phone asks for less motion.
   The menu at its top right has the sleep timer and the equaliser presets.
 - **Discord status**: shows the song as "Listening to". Needs a free application ID.
-- **Automatic updates** from a GitHub repository you choose.
+- **Automatic updates** from this project's GitHub releases. One switch in Settings turns them off.
 - **Taskbar buttons**: previous, play/pause and next when you point at the icon.
 - **Sleep timer**: 15 minutes to 2 hours with a gentle fade, or the end of this song.
 - **Shortcuts in every app**, off until you turn them on in Settings:
@@ -83,7 +84,7 @@ There is no telemetry, and these are all off until you use them:
   the key in the QR code. It can control playback and see what the player shows you, such as
   Home and your Library, but nothing else on the PC. The connection is not encrypted, so use it
   on a network you trust.
-- Updates ask api.github.com about the repository you chose. The installer is only
+- Updates ask api.github.com about this repository. The installer is only
   used if its checksum matches the one GitHub lists.
 
 Sign-in happens on Google's own page, and the window title
@@ -106,11 +107,12 @@ its installer.
 
 ## Publish an update
 
-1. Raise `version` in `Cargo.toml`, for example to 0.7.1, and build the installer.
-2. On GitHub, make a release with the tag `v0.7.1` and attach
-   `Rustube-Music-Setup-0.7.1.exe`. Keep that exact name.
+1. Raise `version` in `Cargo.toml`, for example to 0.8.1, and build the installer.
+2. On GitHub, make a release with the tag `v0.8.1` and attach
+   `Rustube-Music-Setup-0.8.1.exe`. Keep that exact name.
 
-Every copy that has your repository under Settings, Updates finds it within half a day.
+Every copy from 0.8.0 on finds it within half a day, with nothing to type in. If you
+publish your own version, put your repository in `SOURCE` in `src/update.rs`.
 
 ## Tests
 

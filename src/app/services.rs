@@ -77,12 +77,15 @@ impl App {
             }
             Ask::OpenDiscordSite => platform::open_external(DISCORD_SITE),
             Ask::OpenAuthorSite => platform::open_external(AUTHOR_SITE),
-            Ask::UpdateSource { name } => {
-                self.settings.update_source = name.trim().chars().take(200).collect();
-                self.update = update::Status::NoSource;
-                self.ready = None; // it came from the old address
-                self.tray.set_update(None);
-                self.check_for_update();
+            Ask::OpenReleases => {
+                let releases = format!("https://github.com/{}/releases", update::SOURCE);
+                platform::open_external(&releases);
+            }
+            Ask::AutoUpdate { on } => {
+                self.settings.auto_update = on;
+                if on {
+                    self.check_for_update();
+                }
             }
             Ask::UpdateCheck => self.check_for_update(),
             Ask::UpdateInstall => {
@@ -166,10 +169,7 @@ impl App {
         status["discord"]["kind"] = kind.into();
 
         let (text, kind) = match &self.update {
-            update::Status::NoSource if self.settings.update_source.is_empty() => {
-                ("Save a repository to turn on automatic updates.".into(), "")
-            }
-            update::Status::NoSource => ("Write the repository as owner/name.".into(), "bad"),
+            update::Status::Idle => (String::new(), ""),
             update::Status::Checking => ("Looking for a newer version…".into(), ""),
             update::Status::UpToDate => ("You have the newest version.".into(), "good"),
             update::Status::Downloading(v) => (format!("Downloading version {v}…"), ""),
@@ -177,7 +177,7 @@ impl App {
                 let (version, _) = self.ready.as_ref().expect("checked above");
                 (format!("Version {version} is ready to install. The last check for a newer one failed: {why}"), "good")
             }
-            update::Status::Ready(v, _) if is_installed() => (
+            update::Status::Ready(v, _) if self.settings.auto_update && is_installed() => (
                 format!("Version {v} is ready. It installs when you quit."),
                 "good",
             ),
@@ -383,14 +383,14 @@ impl App {
 
     pub(super) fn check_for_update(&mut self) {
         self.update_check_at = Instant::now() + UPDATE_CHECK_EVERY;
-        if self.update_busy() || !update::is_source(&self.settings.update_source) {
+        if self.update_busy() {
             return;
         }
         self.update = update::Status::Checking;
-        let (proxy, source) = (self.proxy.clone(), self.settings.update_source.clone());
+        let proxy = self.proxy.clone();
         let folder = self.data_dir.join("updates");
         std::thread::spawn(move || {
-            update::run(&source, &folder, &platform::http_get, &|status| {
+            update::run(&folder, &platform::http_get, &|status| {
                 let _ = proxy.send_event(UserEvent::Update(status));
             });
         });
@@ -400,7 +400,8 @@ impl App {
     pub fn finish(&mut self) {
         self.save_settings();
         if let Some((version, installer)) = self.ready.as_ref().filter(|(_, file)| file.exists()) {
-            if self.restart || (self.install_on_exit && is_installed()) {
+            let by_itself = self.settings.auto_update && self.install_on_exit && is_installed();
+            if self.restart || by_itself {
                 log(format_args!("installing version {version}"));
                 // It waits for this program to close, then replaces it.
                 let mut setup = std::process::Command::new(installer);

@@ -1,6 +1,6 @@
 [package]
 name = "rustube-music"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.85"
 description = "A small native shell, written in Rust, for the official YouTube Music web player"

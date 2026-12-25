@@ -140,10 +140,8 @@
 
   <section id="updates">
     <h1>Updates</h1>
-    <p class="lead">This is version <span id="version"></span>. Rustube Music looks for a newer one twice a day, downloads it in the background, and installs it the next time you quit.</p>
-    <label for="source">GitHub repository with the releases</label>
-    <div class="field"><input class="text" id="source" autocomplete="off" spellcheck="false" placeholder="owner/name"><button class="plain" id="source-save">Save</button></div>
-    <p class="note" style="margin-bottom: 14px">Only use a repository you trust. Its installer will run on this PC.</p>
+    <p class="lead">This is version <span id="version"></span>. New ones come from <a href="#" id="releases">github.com/bmkzxtv/rustube-music</a>.</p>
+    <label class="row"><div>Update automatically<div class="note">Looks twice a day, downloads in the background, and installs when you quit.</div></div><input id="auto-update" class="switch" type="checkbox"></label>
     <p class="status" id="update-status"></p>
     <div class="field"><button class="plain" id="check">Check now</button><button class="plain main" id="install" hidden>Install and restart</button></div>
     <div id="missing" hidden>
@@ -297,12 +295,11 @@ $('discord-on').onchange = sendDiscord;
 $('discord-save').onclick = sendDiscord;
 $('discord-site').onclick = (event) => { event.preventDefault(); post({ type: 'open-discord-site' }); };
 $('author-site').onclick = (event) => { event.preventDefault(); post({ type: 'open-author-site' }); };
-$('source-save').onclick = () => post({ type: 'update-source', name: $('source').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '') });
+$('releases').onclick = (event) => { event.preventDefault(); post({ type: 'open-releases' }); };
+$('auto-update').onchange = () => post({ type: 'auto-update', on: $('auto-update').checked });
 $('check').onclick = () => post({ type: 'update-check' });
 $('install').onclick = () => post({ type: 'update-install' });
-for (const [input, action] of [['discord-id', 'discord-save'], ['source', 'source-save']]) {
-  $(input).onkeydown = (event) => { if (event.key === 'Enter') $(action).click(); };
-}
+$('discord-id').onkeydown = (event) => { if (event.key === 'Enter') sendDiscord(); };
 
 const say = (id, text, kind = '') => { $(id).textContent = text; $(id).className = `status ${kind}`; };
 const fillField = (id, value) => { if (document.activeElement !== $(id)) $(id).value = value; };
@@ -340,9 +337,9 @@ const show = (s) => {
   say('discord-status', s.discord.text, s.discord.kind);
 
   $('version').textContent = $('about-version').textContent = s.updates.version;
-  fillField('source', s.updates.source);
+  $('auto-update').checked = s.updates.on;
   say('update-status', s.updates.text, s.updates.kind);
-  $('check').disabled = !s.updates.source || s.updates.busy;
+  $('check').disabled = s.updates.busy;
   $('install').hidden = !s.updates.ready;
   $('missing').hidden = !s.updates.missing.length;
   $('missing-parts').replaceChildren(...s.updates.missing.map((part) => Object.assign(document.createElement('li'), { textContent: part })));

@@ -1,5 +1,5 @@
-//! Looks for a newer version among the releases of a GitHub repository, and
-//! downloads its installer. The file is only used if its SHA-256 matches the one
+//! Looks for a newer version among the app's releases on GitHub, and downloads
+//! its installer. The file is only used if its SHA-256 matches the one
 //! GitHub lists for it.
 
 use serde::Deserialize;
@@ -10,12 +10,14 @@ use std::{
 };
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// Where the releases are. Whoever publishes their own version changes this.
+pub const SOURCE: &str = "bmkzxtv/rustube-music";
 const LARGEST: usize = 100 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Status {
-    /// No repository has been chosen.
-    NoSource,
+    /// It has not looked yet.
+    Idle,
     Checking,
     UpToDate,
     Downloading(String),
@@ -43,27 +45,19 @@ struct Asset {
 pub type Get<'a> = &'a dyn Fn(&str, usize) -> Result<(u16, Vec<u8>), String>;
 
 /// `on_status` hears each step. The last one is also returned.
-pub fn run(source: &str, folder: &Path, get: Get, on_status: &dyn Fn(Status)) -> Status {
-    let result = check(source, folder, get, on_status).unwrap_or_else(Status::Failed);
+pub fn run(folder: &Path, get: Get, on_status: &dyn Fn(Status)) -> Status {
+    let result = check(folder, get, on_status).unwrap_or_else(Status::Failed);
     on_status(result.clone());
     result
 }
 
-fn check(
-    source: &str,
-    folder: &Path,
-    get: Get,
-    on_status: &dyn Fn(Status),
-) -> Result<Status, String> {
-    if !is_source(source) {
-        return Ok(Status::NoSource);
-    }
+fn check(folder: &Path, get: Get, on_status: &dyn Fn(Status)) -> Result<Status, String> {
     on_status(Status::Checking);
-    let address = format!("{}/repos/{source}/releases/latest", api());
+    let address = format!("{}/repos/{SOURCE}/releases/latest", api());
     let (code, body) = get(&address, 4 * 1024 * 1024)?;
     match code {
         200 => {}
-        404 => return Err(format!("{source} has no releases, or does not exist.")),
+        404 => return Err(format!("There are no releases at github.com/{SOURCE}.")),
         403 | 429 => return Err("GitHub is limiting requests. Try again in an hour.".into()),
         other => return Err(format!("GitHub answered with error {other}.")),
     }
@@ -141,21 +135,6 @@ fn is_newer(version: &str, than: &str) -> bool {
     matches!((numbers(version), numbers(than)), (Some(a), Some(b)) if a > b)
 }
 
-/// `owner/name`, using only the characters GitHub allows.
-pub fn is_source(source: &str) -> bool {
-    let ok = |part: &str, more: &str| {
-        !part.is_empty()
-            && part.len() <= 100
-            && !part.starts_with('.')
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || more.contains(c))
-    };
-    source
-        .split_once('/')
-        .is_some_and(|(owner, name)| ok(owner, "-") && ok(name, "-_."))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,9 +167,7 @@ mod tests {
                 },
             ))
         };
-        let last = run("someone/rustube", &folder, &get, &|s| {
-            steps.borrow_mut().push(s)
-        });
+        let last = run(&folder, &get, &|s| steps.borrow_mut().push(s));
         (last, steps.into_inner(), folder)
     }
 
@@ -251,7 +228,6 @@ mod tests {
     fn explains_errors() {
         let run_with = |code| {
             run(
-                "a/b",
                 Path::new("/nowhere"),
                 &move |_, _| Ok((code, Vec::new())),
                 &|_| {},
@@ -259,26 +235,5 @@ mod tests {
         };
         assert!(matches!(run_with(404), Status::Failed(why) if why.contains("no releases")));
         assert!(matches!(run_with(403), Status::Failed(why) if why.contains("limiting")));
-        assert_eq!(
-            run("", Path::new("/nowhere"), &|_, _| unreachable!(), &|_| {}),
-            Status::NoSource
-        );
-    }
-
-    #[test]
-    fn only_real_repository_names_are_used() {
-        assert!(is_source("someone/rustube") && is_source("a-b/c_d.e"));
-        for bad in [
-            "",
-            "someone",
-            "a/b/c",
-            "a/../b",
-            "a/b?x=1",
-            "a b/c",
-            "https://github.com/a/b",
-            "a/..",
-        ] {
-            assert!(!is_source(bad), "{bad}");
-        }
     }
 }

@@ -42,8 +42,8 @@ pub enum Ask {
         on: bool,
         id: String,
     },
-    UpdateSource {
-        name: String,
+    AutoUpdate {
+        on: bool,
     },
     UpdateCheck,
     UpdateInstall,
@@ -51,6 +51,8 @@ pub enum Ask {
     OpenDiscordSite,
     /// Opens the author's GitHub profile.
     OpenAuthorSite,
+    /// Opens the list of releases.
+    OpenReleases,
 }
 
 pub struct Panel {
@@ -122,7 +124,7 @@ pub fn settings_status(settings: &Settings) -> Value {
         "equaliser": { "on": equaliser.on, "gains": equaliser.gains, "presets": presets },
         "discord": { "on": settings.discord.on, "id": settings.discord.id },
         "phone": { "on": settings.phone.on },
-        "updates": { "source": settings.update_source, "version": crate::update::CURRENT },
+        "updates": { "on": settings.auto_update, "version": crate::update::CURRENT },
     })
 }
 

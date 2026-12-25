@@ -293,6 +293,22 @@ def main():
         page.keyboard.press("Escape")
         page.mouse.click(360, 18)
         check("Escape and the corner button leave it", len(sent(page, "mini", 100)) == 4)
+        page.evaluate("const o2 = Element.prototype.attachShadow; window.o2 = o2; Element.prototype.attachShadow = function () { return window.small = o2.call(this, { mode: 'open' }); }; 0")
+        command(page, "mini", "0")
+        veil = page.evaluate("document.querySelector('#rustube-veil') !== null")
+        page.wait_for_timeout(600)
+        check("the page fades back in", veil and page.evaluate("document.querySelector('#rustube-veil') === null"))
+        page.evaluate("track(9)")
+        command(page, "mini", "1")
+        page.wait_for_timeout(3000)
+        slid = page.evaluate("[small.querySelector('.title').className, new DOMMatrix(getComputedStyle(small.querySelector('.title span')).transform).m41]")
+        check("a long title slides to its end", slid[0] == "title moving" and abs(slid[1]) > 3, slid)
+        for _ in range(60):
+            if page.evaluate("small.querySelector('.title').className") == "title":
+                break
+            page.wait_for_timeout(100)
+        check("and stops there: nothing moves for ever", page.evaluate("small.getAnimations().filter((a) => a.playState === 'running').length") == 0)
+        page.evaluate("Element.prototype.attachShadow = o2; 0")
         command(page, "mini", "0")
         check("leaving it shows the page again",
               page.evaluate("getComputedStyle(document.querySelector('ytmusic-app')).visibility") == "visible"
@@ -334,7 +350,10 @@ def main():
         check("the page does not shine through the lyrics", page.evaluate("getComputedStyle(shadow.querySelector('.view')).backgroundColor") == "rgb(11, 11, 13)"
               and page.evaluate("shadow.querySelector('.scroll').getBoundingClientRect().top >= shadow.querySelector('.tools').getBoundingClientRect().bottom"))
         page.evaluate("[...shadow.querySelectorAll('.line')][7].click()")
-        page.wait_for_timeout(500)
+        page.wait_for_timeout(150)
+        check("the lines glide to their new place", page.evaluate("Math.abs(new DOMMatrix(getComputedStyle(shadow.querySelector('.lines')).transform).m42)") > 1)
+        page.wait_for_timeout(700)
+        check("and come to rest", page.evaluate("getComputedStyle(shadow.querySelector('.lines')).transform") == "none")
         check("clicking a line jumps to it", page.evaluate(now) == "سطر 7" and 13.5 < page.evaluate("document.querySelector('video').currentTime") < 15)
         page.evaluate("for (let i = 0; i < 4; i++) shadow.querySelector('.timing button').click()")
         page.wait_for_timeout(200)
@@ -356,7 +375,7 @@ def main():
         command(page, "lyrics", json.dumps({"state": "missing"}))
         check("missing lyrics are explained", "No lyrics" in page.evaluate("shadow.querySelector('.message').textContent"))
         page.keyboard.press("Escape")
-        check("Escape closes lyrics", sent(page, "lyrics", 100)[-1] == {"open": False} and not page.evaluate(f"Boolean({inside})"))
+        check("Escape closes lyrics", sent(page, "lyrics", 400)[-1] == {"open": False} and not page.evaluate(f"Boolean({inside})"))
 
         # Equaliser: compare how loud a 254 Hz tone comes out
         page.evaluate("""() => {

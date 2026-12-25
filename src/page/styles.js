@@ -25,6 +25,9 @@ const pageStyle = sheet(`
   /* Between the top bar and the player bar. */
   #rustube-lyrics { position: fixed; top: 64px; right: 0; bottom: 72px; left: 0; z-index: 1000; }
 
+  /* Covers the page while the window grows back from the mini player. */
+  #rustube-veil { position: fixed; inset: 0; z-index: 2147483646; background: #0b0b0d; pointer-events: none; }
+
   html.rustube-mini, html.rustube-mini body { overflow: hidden !important; background: #101012 !important; }
   html.rustube-mini body > * { visibility: hidden !important; }
   html.rustube-mini ytmusic-app { content-visibility: hidden; }
@@ -54,6 +57,56 @@ const make = (tag, properties = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), properties);
   element.append(...children);
   return element;
+};
+
+// Things only slide, scale and fade, and every movement ends. The window keeps
+// drawing behind a game, so something that never stops would cost it frames.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const OUT = 'cubic-bezier(.2, .85, .25, 1)';
+const stop = (element) => {
+  if (element.motion) element.motion.cancel();
+  element.motion = null;
+};
+// Answers true at the end, or false if something else came in between.
+const animate = async (element, frames, ms, easing = OUT, fill = 'none') => {
+  stop(element);
+  if (calm.matches || document.hidden) return true;
+  const motion = element.motion = element.animate(frames, { duration: ms, easing, fill });
+  return motion.finished.then(() => true, () => false);
+};
+const FADE_IN = [{ opacity: 0 }, { opacity: 1 }];
+// Goes to a place in a list as one long, soft movement. The list itself jumps
+// there, and what is in it slides the rest of the way.
+const glide = (scroller, content, top) => {
+  const before = scroller.scrollTop - new DOMMatrixReadOnly(getComputedStyle(content).transform).m42;
+  stop(content);
+  scroller.scrollTop = top;
+  const far = scroller.clientHeight * 0.7;
+  const moved = Math.max(-far, Math.min(far, scroller.scrollTop - before));
+  if (Math.abs(moved) > 1) animate(content, [{ transform: `translateY(${moved}px)` }, { transform: 'none' }], 620);
+};
+// A title that is too long moves once to its end and back.
+const sweep = async (box) => {
+  const text = box.firstElementChild, extra = box.scrollWidth - box.clientWidth;
+  if (!text || extra < 4 || calm.matches || box.classList.contains('moving')) return;
+  const there = { transform: `translateX(${getComputedStyle(box).direction === 'rtl' ? extra : -extra}px)` };
+  const start = { transform: 'none', easing: 'ease-in-out' };
+  box.classList.add('moving');
+  await animate(text, [start, { ...there, offset: 0.42 }, { ...there, offset: 0.6, easing: 'ease-in-out' }, { transform: 'none' }], 2400 + extra * 30, 'linear');
+  if (box.firstElementChild === text) box.classList.remove('moving');
+};
+// Puts a layer over the ones in the box, once its picture is there.
+const blend = async (box, layer, picture, ms) => {
+  box.newest = layer;
+  if (picture) {
+    const img = make('img', { src: picture });
+    await Promise.race([img.decode().catch(() => {}), new Promise((done) => setTimeout(done, 900))]);
+    if (box.newest !== layer) return;
+  }
+  const old = [...box.children];
+  box.append(layer);
+  if (old.length) await animate(layer, FADE_IN, ms, 'ease');
+  for (const other of old) other.remove();
 };
 const icons = {
   menu: 'M4 6h9v2H4zM17 6h3v2h-3zM13.5 4H16v6h-2.5zM4 16h3v2H4zM11 16h9v2h-9zM7.5 14H10v6H7.5zM4 11h16v2H4z',

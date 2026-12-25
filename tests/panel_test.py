@@ -21,7 +21,7 @@ def state(**change):
         'equaliser': {'on': True, 'gains': PRESETS[1]['gains'], 'presets': PRESETS, 'failed': False},
         'phone': {'on': True, 'qr': QR, 'size': 29, 'link': 'http://rustube.local/#k', 'seen': True, 'hosts': HOSTS},
         'discord': {'on': False, 'id': '', 'text': '', 'kind': ''},
-        'updates': {'version': '0.0.0', 'source': '', 'text': 'Save a repository to turn on automatic updates.', 'kind': '', 'ready': False, 'busy': False, 'missing': []},
+        'updates': {'version': '0.0.0', 'on': True, 'text': 'You have the newest version.', 'kind': 'good', 'ready': False, 'busy': False, 'missing': []},
     }
     for part, values in change.items():
         s[part].update(values)
@@ -91,6 +91,11 @@ def main():
         page.click('[data-page=updates]')
         show(updates={'missing': ['The queue on your phone']})
         shot('updates')
+        check('updates need no address', page.is_checked('#auto-update') and page.locator('#updates input').count() == 1 and page.is_enabled('#check'))
+        page.click('#auto-update')
+        check('and can be turned off', sent('auto-update') == [{'on': False}])
+        page.click('#releases')
+        check('the releases open in the browser', sent('open-releases') == [{}])
         check('missing parts are named', page.text_content('#missing-parts li') == 'The queue on your phone')
         page.click('[data-page=about]')
         check('the version is on the about page', page.text_content('#about-version') == '0.0.0')

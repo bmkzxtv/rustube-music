@@ -158,7 +158,7 @@ impl App {
             library: Arc::default(),
             timing,
             missing: Vec::new(),
-            update: update::Status::NoSource,
+            update: update::Status::Idle,
             ready: None,
             update_check_at: Instant::now() + FIRST_UPDATE_CHECK,
             install_on_exit: true,
@@ -191,7 +191,7 @@ impl App {
                 self.send(Command::Fade);
             }
         }
-        let updates = update::is_source(&self.settings.update_source);
+        let updates = self.settings.auto_update;
         if updates && Instant::now() >= self.update_check_at {
             self.check_for_update();
         }

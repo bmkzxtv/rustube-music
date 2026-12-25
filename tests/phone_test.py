@@ -61,7 +61,7 @@ class PC:
         else: r.fulfill(path=D/'phone.html',content_type='text/html',headers={"Content-Security-Policy":"default-src 'none'; img-src 'self' https:; style-src 'self'; script-src 'self'; connect-src 'self'"})
 WIDE="""() => { const w = document.documentElement.clientWidth, bad = [];
   const slides = '.slide,.columns,.tilerow,.chips,#glow';
-  for (const e of document.querySelectorAll('body *')) { if (e.closest(slides) && !e.matches('.slide,.columns,.tilerow,.chips')) continue; if (e.closest('#toast') || e.localName === 'bdi') continue; // cut off with … by their own box
+  for (const e of document.querySelectorAll('body *')) { if (e.closest(slides) && !e.matches('.slide,.columns,.tilerow,.chips')) continue; if (e.closest('#toast') || e.localName === 'bdi' || e.matches('#title span, #artist span, #mini-title span, #mini-artist span')) continue; // cut off with … by their own box
    
     const b = e.getBoundingClientRect(); if (b.width && (b.right > w + 1 || b.left < -1)) bad.push(e.tagName + '#' + e.id + '.' + e.className + ' ' + Math.round(b.left) + '..' + Math.round(b.right)); }
   return { screen: innerWidth, wanted: w, page: document.documentElement.scrollWidth, scale: visualViewport.scale, bad: bad.slice(0, 5) }; }"""
@@ -78,6 +78,7 @@ with sync_playwright() as p:
             tag=f"{name.replace(' ','')}-{shape[0]}"
             def snap(what):
                 global fails
+                pg.locator('.view[inert]:not([hidden])').wait_for(state='detached') # the old page has slid out
                 r=pg.evaluate(WIDE)
                 if r['bad'] or r['screen']!=w or r['page']>w or r['scale']!=1: fails+=1; print('WIDE',tag,what,r)
                 if OUT and (shape==(1,1) or what=='player'): pg.screenshot(path=OUT/f"{tag}-{what}.png")
@@ -85,11 +86,11 @@ with sync_playwright() as p:
             if shape==(1,1):
                 pg.tap('[data-root=explore]'); pg.wait_for_timeout(300); snap('explore')
                 pg.tap('[data-root=library]'); pg.wait_for_timeout(300); snap('library')
-                pg.locator('.view:not([hidden]) .card').nth(0).tap(); pg.wait_for_timeout(300); snap('playlist')
+                pg.locator('.view:not([hidden]):not([inert]) .card').nth(0).tap(); pg.wait_for_timeout(300); snap('playlist')
                 pg.go_back(); pg.wait_for_timeout(200)
-                pg.locator('.view:not([hidden]) .card').nth(4).tap(); pg.wait_for_timeout(300); snap('artist')
-                pg.locator('.view:not([hidden]) .dots').nth(0).tap(); pg.wait_for_timeout(300); snap('menu'); pg.go_back(); pg.wait_for_timeout(200)
-                pg.locator('.view:not([hidden]) [aria-label=Search]').tap(); pg.wait_for_timeout(200); pg.fill('.searchbox input','husa'); pg.wait_for_timeout(450); snap('suggest')
+                pg.locator('.view:not([hidden]):not([inert]) .card').nth(4).tap(); pg.wait_for_timeout(300); snap('artist')
+                pg.locator('.view:not([hidden]):not([inert]) .dots').nth(0).tap(); pg.wait_for_timeout(300); snap('menu'); pg.go_back(); pg.wait_for_timeout(200)
+                pg.locator('.view:not([hidden]):not([inert]) [aria-label=Search]').tap(); pg.wait_for_timeout(200); pg.fill('.searchbox input','husa'); pg.wait_for_timeout(450); snap('suggest')
                 pg.keyboard.press('Enter'); pg.wait_for_timeout(300); snap('search')
             pg.tap('#mini-open'); pg.wait_for_timeout(500); snap('player')
             box=pg.evaluate("(()=>{const r=(q)=>{const b=document.querySelector(q).getBoundingClientRect();return [Math.round(b.width),Math.round(b.height),Math.round(b.bottom)]};return {cover:r('#cover'),tabs:r('#panel-tabs'),h:innerHeight}})()")
@@ -109,7 +110,7 @@ with sync_playwright() as p:
         print('ok -' if ok else 'FAILED -', name, '' if ok else detail)
     pc=PC(); c=b.new_context(viewport={"width":393,"height":660},is_mobile=True,has_touch=True); pg=c.new_page(); errors=[]
     pg.on('pageerror',lambda e:errors.append(str(e))); pg.route('**/*',pc.route); pg.goto('http://192.168.1.5:47810/#k'); pg.wait_for_timeout(700)
-    here='.view:not([hidden])'
+    here='.view:not([hidden]):not([inert])'
     pg.locator('.columns .go').nth(0).tap(); pg.wait_for_timeout(200)
     check('a tap plays the song and shows it at once',pc.did[-1]=={'do':'play','v':'song0000000','p':'PL1','x':'','s':''} and pg.text_content('#mini-title')=='Ma Tara Lak',pc.did[-1])
     pg.locator('.columns .dots').nth(1).tap(); pg.wait_for_timeout(200); pg.get_by_text('Play next').tap(); pg.wait_for_timeout(400)
@@ -146,7 +147,8 @@ with sync_playwright() as p:
     check('the menu names the preset',pg.locator('.do',has_text='Equaliser: Bass').count()==1)
     did=len(pc.did); pg.evaluate("[...document.querySelectorAll('.do')].filter((b) => b.textContent.startsWith('Start radio')).forEach((b) => { b.click(); b.click(); })"); pg.wait_for_timeout(500)
     check('two quick taps count once',len(pc.did)==did+1 and pg.is_visible('#player') and pg.is_hidden('#sheet'),pc.did[did:])
-    pc.player['title']='Another'; push(); check('a new song does not ask for a queue that is not shown',not any(d['do']=='lists' for d in pc.did[did:]),pc.did[did:])
+    pc.player['title']='Another'; push(); pg.wait_for_timeout(500); check('with the player open, a new song asks what comes next',[d['do'] for d in pc.did[did:]].count('lists')==1,pc.did[did:])
+    pg.go_back(); pg.wait_for_timeout(400); did=len(pc.did); pc.player['title']='And another'; push(); pg.wait_for_timeout(500); check('with the player closed it does not',pc.did[did:]==[],pc.did[did:]); pg.tap('#mini-open'); pg.wait_for_timeout(500)
 
     pg.tap('[data-panel=lyrics]'); pg.wait_for_timeout(500); pg.locator('.lines button').nth(20).tap(); pg.wait_for_timeout(200)
     check('a line of the lyrics jumps there',pc.did[-1]=={'do':'seek','to':80} and pg.locator('.lines .on').count()==1,pc.did[-1])
@@ -168,15 +170,52 @@ with sync_playwright() as p:
     check('if nothing arrives, the phone says so and shows the truth',pg.text_content('#toast')=='Your PC did not answer' and pg.get_attribute('#cover','class')==was,(pg.text_content('#toast'),was,pg.get_attribute('#cover','class')))
     pg.evaluate("window.fetch=fetch2; 0")
 
+    # Covers follow the finger, and the next song shows before the PC has it
+    if pg.is_visible('#panel'): pg.locator('#panel-tabs [aria-selected=true]').tap()
+    pc.player.update(title=T[3],artist=A[3],art=art(3),playing=True); push(); pg.wait_for_timeout(700)
+    see=lambda: pg.evaluate("[document.querySelector('#title').textContent, document.querySelector('#cover img').src.split('/').pop(), document.querySelector('#beside').hidden]")
+    check('the cover shows the song',see()==[T[3],'3.svg',True],see())
+    box=pg.locator('#cover').bounding_box(); cx,cy=box['x']+box['width']/2,box['y']+100
+    def pull(dx,dy,steps=8,up=True):
+        pg.mouse.move(cx,cy); pg.mouse.down()
+        for i in range(1,steps+1): pg.mouse.move(cx+dx*i/steps,cy+dy*i/steps); pg.wait_for_timeout(16)
+        if up: pg.mouse.up()
+    pull(-120,4,up=False); at=pg.evaluate("[document.querySelector('#cover'), document.querySelector('#beside')].map((e) => Math.round(new DOMMatrix(getComputedStyle(e).transform).m41))")
+    check('both covers follow the finger',at==[-120,-120+393-48+24] and pg.evaluate("document.querySelector('#beside img').src").endswith('/4.svg'),at)
+    pg.wait_for_timeout(120); pg.mouse.move(cx-40,cy); pg.wait_for_timeout(120); did=len(pc.did); pg.mouse.up(); pg.wait_for_timeout(500)
+    check('and go back if it was not far enough',see()==[T[3],'3.svg',True] and pc.did[did:]==[],(see(),pc.did[did:]))
+    pull(-150,0); pg.wait_for_timeout(60)
+    check('a swipe shows the next song at once',see()[:2]==[T[4],'4.svg'] and pc.did[-1]=={'do':'next'},(see(),pc.did[-1]))
+    pc.player['volume']=33; push(); check('late news about the old song changes nothing',see()==[T[4],'4.svg',True] and pg.input_value('#volume')=='33',see())
+    pg.tap('#next'); pg.wait_for_timeout(80); check('two songs in a row work',see()[:2]==[T[5],'5.svg'],see())
+    pc.player.update(title=T[5],artist=A[1],art=art(5)); push(); pg.wait_for_timeout(500); check('then the PC agrees',see()==[T[5],'5.svg',True],see())
+    pull(150,0); pg.wait_for_timeout(60); check('a swipe back plays the song before',see()[:2]==[T[4],'4.svg'] and {'do':'queue','index':4} in pc.did[-3:],(see(),pc.did[-3:]))
+    pg.wait_for_timeout(4600); check('if the PC never does it, the phone shows the truth',see()==[T[5],'5.svg',True],see())
+    did=len(pc.did); pg.tap('#previous'); pg.wait_for_timeout(100); check('the button waits, since it may start the song again',see()[0]==T[5] and pc.did[did]=={'do':'previous'},see())
+    pull(0,70,up=False); y=pg.evaluate("Math.round(document.querySelector('#player').getBoundingClientRect().top)"); pg.wait_for_timeout(120); pg.mouse.up(); pg.wait_for_timeout(450)
+    check('the player follows a pull and springs back',y==70 and pg.evaluate("document.querySelector('#player').getBoundingClientRect().top")==0,y)
+    pull(0,140); pg.wait_for_timeout(90); mid=pg.evaluate("[document.querySelector('#player').hidden, document.querySelector('#player').getBoundingClientRect().top]"); pg.wait_for_timeout(400)
+    check('it slides away when it closes',mid[0] is False and mid[1]>140 and pg.is_hidden('#player'),mid)
+    pg.tap('#mini-open'); pg.wait_for_timeout(60); pg.evaluate("history.back()"); pg.wait_for_timeout(60); pg.evaluate("document.querySelector('#mini-open').click()"); pg.wait_for_timeout(700)
+    check('closing and opening in one go ends open',pg.is_visible('#player') and pg.evaluate("document.querySelector('#player').getBoundingClientRect().top")==0 and not pg.evaluate("document.querySelector('#player').inert"))
+    pg.tap('#player-close'); pg.wait_for_timeout(400); pg.tap('[data-root=library]'); pg.wait_for_timeout(400)
+    pg.locator(f'{here}:not([inert]) .card').nth(0).tap(); pg.wait_for_timeout(90); two=pg.locator('.view:not([hidden])').count(); pg.wait_for_timeout(450)
+    check('a page slides in over the other',two==2 and pg.locator('.view:not([hidden])').count()==1,two)
+    pg.evaluate("history.back()"); pg.wait_for_timeout(50); pg.evaluate("history.forward()"); pg.wait_for_timeout(50); pg.evaluate("history.back()"); pg.wait_for_timeout(600)
+    check('quick steps back and forth leave one page',pg.locator('.view:not([hidden])').count()==1 and pg.locator(f'{here} .bar h1').text_content()=='Library' and not pg.evaluate("document.querySelector('.view:not([hidden])').inert"))
+    pg.emulate_media(reduced_motion='reduce'); pg.tap('#mini-open'); pg.tap('#next'); moving=pg.evaluate("document.getAnimations().filter((a) => a.constructor.name === 'Animation').length"); pg.wait_for_timeout(50)
+    check('nothing moves for people who want less motion',moving==0 and see()[2] is True,(moving,see())); pg.tap('#player-close'); pg.wait_for_timeout(50); check('and it still closes',pg.is_hidden('#player')); pg.emulate_media(reduced_motion='no-preference')
+    pg.tap('[data-root=home]'); pg.wait_for_timeout(500); pg.tap('#mini-open'); pg.wait_for_timeout(500)
+
     # Holding a card opens its menu, unless the finger moves. An iPhone gives no movementX.
-    pg.go_back(); pg.wait_for_timeout(300); go=pg.locator('.view:not([hidden]) .card').nth(0); go.scroll_into_view_if_needed(); pg.wait_for_timeout(200); b1=go.bounding_box(); x,y=b1['x']+30,b1['y']+30
+    pg.go_back(); pg.wait_for_timeout(300); go=pg.locator('.view:not([hidden]):not([inert]) .card').nth(0); go.scroll_into_view_if_needed(); pg.wait_for_timeout(200); b1=go.bounding_box(); x,y=b1['x']+30,b1['y']+30
     pg.evaluate("for (const k of ['movementX', 'movementY']) Object.defineProperty(MouseEvent.prototype, k, { get: () => undefined }); 0")
     pg.mouse.move(x,y); pg.mouse.down(); pg.mouse.move(x+4,y+2); pg.wait_for_timeout(600); held=pg.is_visible('#sheet'); pg.mouse.up()
     check('holding opens the menu',held,(b1,pg.is_visible('#player'),pg.evaluate(f"document.elementFromPoint({x},{y}).outerHTML.slice(0,200)")))
     if held: pg.go_back(); pg.wait_for_timeout(300)
     pg.mouse.move(x,y); pg.mouse.down(); pg.mouse.move(x+25,y+5,steps=5); pg.wait_for_timeout(600); check('a finger that moves does not',pg.is_hidden('#sheet')); pg.mouse.move(5,5); pg.mouse.up(); pg.wait_for_timeout(100)
     pc.signin=True; pg.tap('[data-root=explore]'); pg.wait_for_timeout(200); pg.tap('[data-root=explore]'); pg.wait_for_timeout(300)
-    check('signing in on the PC is explained','signing in' in pg.locator('.view:not([hidden]) .message').text_content())
+    check('signing in on the PC is explained','signing in' in pg.locator('.view:not([hidden]):not([inert]) .message').text_content())
     check('no script errors',errors==[],errors); pg.unroute_all(behavior='ignoreErrors')
     print('all fine' if not fails else f'{fails} problems')
 sys.exit(1 if fails else 0)

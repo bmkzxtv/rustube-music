@@ -63,6 +63,57 @@ for (const [id, name] of Object.entries({
 })) $(id).append(icon(name));
 for (const id of ['title', 'artist', 'mini-title', 'mini-artist']) $(id).dir = 'auto';
 
+/* ----------------------------------------------------------------- motion */
+
+// Things only slide, scale and fade: phones draw that smoothly. Nothing moves
+// for people who asked their phone for less motion, or while nobody looks.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const OUT = 'cubic-bezier(.2, .85, .25, 1)';
+let atOnce = false; // the browser has already animated this step itself
+// Answers true at the end, or false if something else came in between.
+const animate = async (element, frames, ms, easing = OUT, fill = 'none') => {
+  stop(element);
+  if (calm.matches || atOnce || document.hidden || !element.animate) return true;
+  const motion = element.motion = element.animate(frames, { duration: ms, easing, fill });
+  return motion.finished.then(() => true, () => false);
+};
+// For things that go away. They stay at the end until somebody hides them.
+const leave = (element, frames, ms, easing = 'cubic-bezier(.4, 0, .8, .5)') => animate(element, frames, ms, easing, 'forwards');
+const stop = (element) => {
+  if (element.motion) element.motion.cancel();
+  element.motion = null;
+};
+const shiftOf = (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform);
+const across = (x) => ({ transform: `translateX(${x}${typeof x === 'number' ? 'px' : ''})` });
+const down = (y) => ({ transform: `translateY(${y}${typeof y === 'number' ? 'px' : ''})` });
+const REST = { transform: 'none' };
+const pop = (element) => animate(element, [{ transform: 'scale(.8)' }, { transform: 'scale(1.18)', offset: 0.45 }, REST], 340, 'ease-out');
+
+// A title that is too long moves once to its end and back.
+const sweep = async (box) => {
+  const text = box.firstElementChild, extra = box.scrollWidth - box.clientWidth;
+  if (!text || extra < 4 || calm.matches) return;
+  const there = across(getComputedStyle(box).direction === 'rtl' ? extra : -extra);
+  box.classList.add('moving');
+  await animate(text, [
+    { ...REST, easing: 'ease-in-out' }, { ...there, offset: 0.42, easing: 'linear' },
+    { ...there, offset: 0.6, easing: 'ease-in-out' }, REST,
+  ], 2400 + extra * 30, 'linear');
+  if (box.firstElementChild === text) box.classList.remove('moving');
+};
+// Goes to a place in a list as one long, soft movement. The list itself jumps
+// there, and what is in it slides the rest of the way.
+const glide = (scroller, content, top) => {
+  const before = scroller.scrollTop - shiftOf(content).m42;
+  stop(content);
+  scroller.scrollTop = top;
+  const far = scroller.clientHeight * 0.7;
+  const moved = Math.max(-far, Math.min(far, scroller.scrollTop - before));
+  if (Math.abs(moved) > 1) animate(content, [down(moved), REST], 620);
+};
+// Without this an iPhone does not show that a button is pressed.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 /* ------------------------------------------------------------- connection */
 
 // The key came with the QR code, after the #. It is kept for next time.
@@ -136,9 +187,9 @@ let here = { view: 'home', root: 'home', player: false, menu: false };
 let arrived = null;
 
 const goTo = (change) => {
-  here = { ...here, player: false, menu: false, ...change };
+  here = { ...here, player: false, menu: false, ...change, depth: (here.depth || 0) + 1 };
   history.pushState(here, '');
-  showPlace();
+  showPlace('forward');
 };
 // Two taps in a row still go back only one step.
 let returning = null;
@@ -151,31 +202,66 @@ const goBack = () => {
   return returning;
 };
 window.addEventListener('popstate', (event) => {
+  const depth = here.depth || 0;
   here = event.state || { view: 'home', root: 'home', player: false, menu: false };
-  showPlace();
+  atOnce = Boolean(event.hasUAVisualTransition);
+  showPlace((here.depth || 0) > depth ? 'forward' : 'back');
+  atOnce = false;
   if (arrived) arrived();
 });
 
-const showPlace = () => {
+let shown = null; // the page on show
+const slidePages = async (from, to, way) => {
+  from.inert = true;
+  const forward = way === 'forward';
+  const [top, below] = forward ? [to, from] : [from, to];
+  if (way === 'fade') {
+    from.style.zIndex = '';
+    to.style.zIndex = '1';
+    await animate(to, [{ opacity: 0 }, { opacity: 1 }], 170, 'ease');
+  } else {
+    top.style.zIndex = '1';
+    below.style.zIndex = '';
+    const far = { ...across('-28%'), opacity: 0.45 }, near = { ...REST, opacity: 1 };
+    if (forward) leave(from, [near, far], 340, OUT);
+    else leave(from, [REST, across('100%')], 300, OUT);
+    await animate(to, forward ? [across('100%'), REST] : [far, near], forward ? 340 : 300);
+  }
+  if (shown.element === from) return; // back already
+  stop(from);
+  from.hidden = true;
+};
+
+const showPlace = (way = '') => {
   let view = views.get(here.view);
   if (!view) { // dropped long ago, or the page was reloaded
     const root = ROOTS.find((r) => r.id === here.view);
     if (here.view === 'search') view = makeSearch();
     else view = root ? makeRoot(root) : makePage(here.view, here.ask || ROOTS[0].ask, here.hint || {});
   }
-  for (const other of views.values()) {
-    if (other !== view && !other.element.hidden) { other.scroll = other.element.scrollTop; other.element.hidden = true; }
+  if (view !== shown) {
+    const from = shown;
+    shown = view;
+    if (from) from.scroll = from.element.scrollTop;
+    for (const other of views.values()) if (other !== view && other !== from) { stop(other.element); other.element.hidden = true; }
+    const { element } = view;
+    const wasHidden = element.hidden;
+    stop(element);
+    element.hidden = element.inert = false;
+    if (wasHidden) element.scrollTop = view.scroll || 0;
+    if (from) {
+      const tab = (v) => ROOTS.some((r) => views.get(r.id) === v);
+      if (playerOpen) atOnce = true; // the player covers it
+      slidePages(from.element, element, tab(from) && tab(view) ? 'fade' : way || 'fade');
+      atOnce = false;
+    }
   }
-  if (view.element.hidden) { view.element.hidden = false; view.element.scrollTop = view.scroll || 0; }
   for (const button of $('tabs').children) {
     if (button.dataset.root === here.root) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
-  if ($('player').hidden === here.player) {
-    $('player').hidden = !here.player;
-    if (!here.player) showPanel(null);
-  }
-  if (!here.menu) $('sheet').hidden = true;
+  setPlayer(here.player);
+  if (!here.menu) setSheet(false);
   markNow();
 };
 
@@ -447,12 +533,31 @@ const makeSearch = () => {
   clear.onclick = () => { input.value = ''; clear.hidden = true; idle(); input.focus(); };
   idle();
   const view = keep('search', { element, load: idle });
-  setTimeout(() => input.focus(), 60);
+  setTimeout(() => input.focus({ preventScroll: true }), 60); // the page is still sliding in
   return view;
 };
 
 /* ------------------------------------------------------------------- menu */
 
+let sheetOpen = false;
+const setSheet = async (open) => {
+  if (!open && !sheetOpen) return;
+  sheetOpen = open;
+  const back = $('sheet'), box = $('sheet-box');
+  back.hidden = false;
+  back.inert = !open;
+  if (open) {
+    animate(back, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
+    animate(box, [down('100%'), REST], 320);
+    return;
+  }
+  leave(back, [{ opacity: 1 }, { opacity: 0 }], 200, 'ease-in');
+  await leave(box, [REST, down('100%')], 200);
+  if (sheetOpen) return; // the next menu is open already
+  back.hidden = true;
+  stop(back);
+  stop(box);
+};
 const hasMenu = (item) => Boolean((item.menu && item.menu.length) || item.also);
 const openSheet = (head) => {
   buzz();
@@ -461,7 +566,7 @@ const openSheet = (head) => {
   let used = false;
   here = { ...here, menu: true };
   history.pushState(here, '');
-  $('sheet').hidden = false;
+  setSheet(true);
   box.scrollTop = 0;
   return (name, text, action) => {
     const button = el('button', { className: 'do', onclick: async () => {
@@ -524,7 +629,34 @@ const position = () => {
   return Math.min(at, player.duration || at);
 };
 const paint = (input) => input.style.setProperty('--at', `${(input.value - input.min) / (input.max - input.min) * 100}%`);
-const setIcon = (id, name) => { if ($(id).dataset.icon !== name) { $(id).dataset.icon = name; $(id).replaceChildren(icon(name)); } };
+// The new sign grows out of the middle while the old one fades.
+const setIcon = (id, name) => {
+  const button = $(id);
+  if (button.dataset.icon === name) return;
+  const first = !button.dataset.icon;
+  button.dataset.icon = name;
+  const old = [...button.children], fresh = icon(name);
+  if (first) return button.replaceChildren(fresh);
+  button.append(fresh);
+  animate(fresh, [{ transform: 'scale(.4) rotate(-25deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240);
+  for (const sign of old) leave(sign, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.4)', opacity: 0 }], 150, 'ease-out').then(() => sign.remove());
+};
+// Says whether it is new. Only a title that changed may move.
+const setText = (id, text) => {
+  if ($(id).dataset.text === text) return false;
+  const first = $(id).dataset.text === undefined;
+  $(id).dataset.text = text;
+  stop($(id));
+  $(id).classList.remove('moving');
+  $(id).replaceChildren(el('span', { textContent: text }));
+  if (!first) animate($(id), [{ transform: 'translateY(9px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
+  return true;
+};
+let sweeping = 0;
+const sweepTitle = (after) => {
+  clearTimeout(sweeping);
+  sweeping = setTimeout(() => { if (playerOpen) sweep($('title')); }, after);
+};
 
 const drawTime = () => {
   const done = player.duration ? position() / player.duration : 0;
@@ -536,30 +668,95 @@ const drawTime = () => {
   }
   followLyrics();
 };
-const drawArt = () => {
-  const { art = '' } = player;
-  if ($('art').dataset.src === art) return;
-  for (const img of [$('art'), $('mini-art')]) {
-    img.dataset.src = art;
-    img.hidden = !art;
-    if (art) img.src = art;
-  }
-  $('glow').style.backgroundImage = art ? `url(${JSON.stringify(art)})` : '';
-};
-$('art').referrerPolicy = $('mini-art').referrerPolicy = 'no-referrer';
-$('art').onload = () => {
-  const { naturalWidth: w, naturalHeight: h, src } = $('art');
+
+/* Covers. #cover shows this song. While they change, #beside holds the other one. */
+
+const large = (url) => String(url || '').replace(/=w\d+-h\d+/, '=w544-h544').replace(/=s\d+(?=-|$)/, '=s544');
+// The same picture in another size has the same name.
+const nameOf = (url) => { const video = /\/vi(?:_webp)?\/([^/]+)\//.exec(url); return video ? video[1] : url.replace(/=[^/]*$/, ''); };
+const setShape = (img) => {
+  const box = img.closest('.sleeve');
+  const { naturalWidth: w, naturalHeight: h, src } = img;
+  if (!box) return;
   // YouTube's 4:3 pictures are wide ones with black bars above and below.
   const barred = /ytimg\.com/.test(src) && Math.abs(w / h - 4 / 3) < 0.02;
-  $('cover').style.setProperty('--shape', String(barred ? 16 / 9 : Math.max(0.5, Math.min(2, w / h || 1))));
+  box.style.setProperty('--shape', String(barred ? 16 / 9 : Math.max(0.5, Math.min(2, w / h || 1))));
 };
+const makePicture = (url) => {
+  const img = el('img', { alt: '', draggable: false, referrerPolicy: 'no-referrer', hidden: !url });
+  const asked = performance.now();
+  img.onload = () => {
+    setShape(img);
+    if (performance.now() - asked > 150) animate(img, [{ opacity: 0 }, { opacity: 1 }], 220, 'ease');
+  };
+  if (url) img.src = url;
+  return img;
+};
+const isReady = (img) => (img.hidden ? wait(0) : Promise.race([img.decode().catch(() => {}), wait(900)]));
+const putPicture = (box, img) => { box.replaceChildren(img); setShape(img); };
+
+// The next cover pushes this one out, starting where the finger left them.
+const span = () => $('stage').clientWidth + 24;
+const slideCover = async (way, img, from = 0) => {
+  const side = way === 'next' ? 1 : -1;
+  const old = $('cover').firstElementChild;
+  stop($('cover'));
+  stop($('beside'));
+  $('cover').style.transform = '';
+  putPicture($('cover'), img);
+  if (old) putPicture($('beside'), old);
+  $('beside').hidden = false;
+  animate($('cover'), [across(from + side * span()), REST], 400);
+  if (await leave($('beside'), [across(from), across(-side * span())], 400, OUT)) hideBeside();
+};
+const hideBeside = () => {
+  stop($('beside'));
+  $('beside').style.transform = '';
+  $('beside').hidden = true;
+};
+
+let shownArt = null, glowing = null, wayTo = 'next';
+const drawGlow = async (art) => {
+  if (glowing === art) return;
+  glowing = art;
+  const layer = el('div');
+  if (art) {
+    layer.style.backgroundImage = `url(${JSON.stringify(art)})`;
+    await isReady(makePicture(art)); // from here on it is in the browser's cache
+    if (glowing !== art) return;
+  }
+  const old = [...$('glow').children];
+  $('glow').append(layer);
+  if (playerOpen) await animate(layer, [{ opacity: 0 }, { opacity: 1 }], 700, 'ease');
+  for (const other of old) other.remove();
+};
+const drawArt = async () => {
+  const { art = '' } = player;
+  if (art === shownArt) return;
+  const same = shownArt !== null && nameOf(art) === nameOf(shownArt);
+  const seen = shownArt !== null && playerOpen && !panel;
+  shownArt = art;
+  if (!same) {
+    $('mini-art').hidden = !art;
+    if (art) $('mini-art').src = art;
+    drawGlow(art);
+  }
+  const img = makePicture(art), way = wayTo;
+  if (seen || same) await isReady(img);
+  if (shownArt !== art) return; // yet another song
+  if (seen && !same) slideCover(way, img);
+  else putPicture($('cover'), img);
+};
+$('mini-art').referrerPolicy = 'no-referrer';
+$('mini-art').onload = () => animate($('mini-art'), [{ opacity: 0 }, { opacity: 1 }], 240, 'ease');
+
 const draw = () => {
   const { title = '', artist = '' } = player;
   $('mini').hidden = !title;
-  $('title').textContent = title || 'Nothing playing';
-  $('artist').textContent = artist;
-  $('mini-title').textContent = title;
-  $('mini-artist').textContent = artist;
+  if (setText('title', title || 'Nothing playing')) sweepTitle(1800);
+  setText('artist', artist);
+  setText('mini-title', title);
+  setText('mini-artist', artist);
   $('length').textContent = player.live ? 'Live' : clock(player.duration);
   $('seek').disabled = !player.duration;
   setIcon('play', player.playing ? 'pause' : 'play');
@@ -601,17 +798,97 @@ const rate = (kind) => {
   buzz();
   player.like = player.like === kind ? 'none' : kind;
   draw();
+  pop($(kind));
   send({ do: kind });
 };
 const skip = (way) => { buzz(); send({ do: way }); };
+
+// The song before or after this one, if the phone knows the queue.
+const neighbour = (way) => {
+  const at = queue.findIndex((song) => song.now);
+  if (at < 0 || queue[at].title !== player.title) return null;
+  let index = at + (way === 'next' ? 1 : -1);
+  if (player.repeat === 'all') index = (index + queue.length) % queue.length;
+  return queue[index] ? { ...queue[index], index } : null;
+};
+const seconds = (text) => String(text || '').split(':').reduce((sum, part) => sum * 60 + (Number(part) || 0), 0);
+// Pictures that may be needed in a moment. The browser keeps them.
+const fetched = new Set();
+const prepare = () => {
+  if (!playerOpen) return;
+  for (const way of ['next', 'previous']) {
+    const art = large((neighbour(way) || {}).art);
+    if (!art || fetched.has(art)) continue;
+    fetched.add(art);
+    makePicture(art);
+  }
+};
+// Shows the other song at once. The PC needs a moment, and until then its news
+// is still about the song before.
+let ahead = null;
+const goAhead = (song, way, img, from) => {
+  ahead = { passed: new Set([...(ahead ? ahead.passed : []), player.title]), until: performance.now() + 4000 };
+  const mine = ahead;
+  setTimeout(() => { if (ahead === mine) { ahead = null; lookAgain(); } }, 4000);
+  queue = queue.map((other, index) => ({ ...other, now: index === song.index }));
+  const art = large(song.art);
+  player = { ...player, title: song.title, artist: song.artist, art, id: '', like: 'none', live: false, duration: seconds(song.length), position: 0, playing: true };
+  base = performance.now();
+  if (playerOpen && !panel) {
+    shownArt = art;
+    $('mini-art').src = art;
+    drawGlow(art);
+    slideCover(way, img || makePicture(art), from);
+  }
+  draw();
+  drawQueue(false);
+  prepare();
+};
+const settle = (news) => {
+  if (ahead && ahead.passed.has(news.title) && performance.now() < ahead.until) return { ...player, volume: news.volume, repeat: news.repeat };
+  ahead = null;
+  return news;
+};
+const next = (img, from = 0) => {
+  const song = neighbour('next');
+  skip('next');
+  if (song) goAhead(song, 'next', img, from);
+  return Boolean(song);
+};
 $('play').onclick = $('mini-play').onclick = toggle;
-$('next').onclick = $('mini-next').onclick = () => skip('next');
+$('next').onclick = $('mini-next').onclick = () => next();
+// Deep into a song this starts it again, so wait for what the PC says.
 $('previous').onclick = () => skip('previous');
 $('shuffle').onclick = () => { skip('shuffle'); toast('Queue shuffled'); };
 $('repeat').onclick = () => skip('repeat');
 $('like').onclick = () => rate('like');
 $('dislike').onclick = () => rate('dislike');
 $('mini-open').onclick = () => { here = { ...here, player: true }; history.pushState(here, ''); showPlace(); };
+
+let playerOpen = false;
+const setPlayer = async (open) => {
+  if (open === playerOpen) return;
+  playerOpen = open;
+  const box = $('player');
+  const from = box.hidden ? innerHeight : shiftOf(box).m42;
+  stop(box);
+  box.style.transform = '';
+  box.hidden = false;
+  box.inert = !open;
+  if (open) {
+    box.classList.remove('held');
+    animate(box, [down(from), REST], 380);
+    askQueue();
+    sweepTitle(1800);
+    return;
+  }
+  box.classList.add('held');
+  await leave(box, [down(from), down('100%')], 260, from > 0 ? OUT : undefined);
+  if (playerOpen) return; // opened again meanwhile
+  box.hidden = true;
+  stop(box);
+  showPanel(null);
+};
 $('player-close').onclick = () => history.back();
 $('player-menu').onclick = () => {
   const item = { title: player.title || 'Nothing playing', sub: player.artist, art: player.art, menu: [] };
@@ -632,35 +909,86 @@ const chooseSound = () => {
 };
 
 const cover = $('cover');
-// Sideways changes the song, down closes the player, a tap plays or pauses.
+// Sideways changes the song, down closes the player, a tap plays or pauses. The
+// top row can be pulled down too.
 let finger = null;
-cover.className = 'still';
-cover.addEventListener('pointerdown', (e) => {
+const grab = (e, sideways) => {
   if (finger) return; // a second finger changes nothing
-  finger = { id: e.pointerId, x: e.clientX, y: e.clientY, across: 0, down: 0 };
-  cover.classList.remove('still');
-  cover.setPointerCapture(e.pointerId);
-});
-cover.addEventListener('pointermove', (e) => {
+  finger = { id: e.pointerId, x: e.clientX, y: e.clientY, by: 0, axis: '', sideways, speed: 0, at: e.timeStamp };
+};
+const drag = (e) => {
   if (!finger || e.pointerId !== finger.id) return;
-  finger.across = e.clientX - finger.x;
-  finger.down = e.clientY - finger.y;
-  const sideways = Math.abs(finger.across) > Math.abs(finger.down);
-  cover.style.transform = sideways ? `translateX(${finger.across * 0.6}px)` : `translateY(${Math.max(0, finger.down) * 0.4}px)`;
-});
+  const x = e.clientX - finger.x, y = e.clientY - finger.y;
+  if (!finger.axis) {
+    if (Math.hypot(x, y) < 9) return;
+    finger.axis = finger.sideways && Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+    e.currentTarget.setPointerCapture(e.pointerId);
+    hideBeside();
+    stop(cover);
+    stop($('player'));
+    if (finger.axis === 'y') $('player').classList.add('held');
+  }
+  const by = finger.axis === 'x' ? x : Math.max(0, y);
+  const time = Math.max(1, e.timeStamp - finger.at);
+  finger.speed = finger.speed * 0.4 + ((by - finger.by) / time) * 0.6;
+  [finger.by, finger.at] = [by, e.timeStamp];
+  if (finger.axis === 'y') {
+    $('player').style.transform = down(by).transform;
+    return;
+  }
+  // The other cover comes along. At an end of the queue there is none.
+  const way = by < 0 ? 'next' : 'previous';
+  if (finger.way !== way) {
+    finger.way = way;
+    finger.song = neighbour(way);
+    if (finger.song) putPicture($('beside'), makePicture(large(finger.song.art)));
+    $('beside').hidden = !finger.song;
+  }
+  const to = finger.song ? by : by * 0.4;
+  cover.style.transform = across(to).transform;
+  $('beside').style.transform = across(to + (way === 'next' ? 1 : -1) * span()).transform;
+};
 const release = (e) => {
   if (!finger || e.pointerId !== finger.id) return;
-  const { across, down } = finger;
+  const { axis, by, way, song } = finger;
+  const speed = e.timeStamp - finger.at > 90 ? 0 : finger.speed;
+  const canceled = e.type === 'pointercancel';
+  const sideways = finger.sideways;
   finger = null;
-  cover.classList.add('still');
-  cover.style.transform = '';
-  if (e.type === 'pointercancel') return;
-  if (Math.hypot(across, down) < 10) toggle();
-  else if (Math.abs(across) > 60 && Math.abs(across) > Math.abs(down)) skip(across < 0 ? 'next' : 'previous');
-  else if (down > 80 && down > Math.abs(across)) goBack();
+  if (!axis) {
+    if (sideways && !canceled) toggle();
+  } else if (axis === 'y') {
+    if (!canceled && (by > 90 || (by > 60 && speed > 0.5))) goBack();
+    else {
+      $('player').style.transform = '';
+      animate($('player'), [down(by), REST], 320).then((done) => { if (done) $('player').classList.remove('held'); });
+    }
+  } else {
+    const far = Math.abs(by) > 60 || (Math.abs(by) > 30 && Math.abs(speed) > 0.5);
+    const back = speed * by < 0 && Math.abs(speed) > 0.3; // changed their mind
+    if (far && !back && !canceled && song) {
+      const img = $('beside').firstElementChild;
+      if (way === 'next') next(img, by);
+      else {
+        buzz();
+        send({ do: 'queue', index: song.index });
+        goAhead(song, way, img, by);
+      }
+      return;
+    }
+    if (far && !back && !canceled) skip(way);
+    const at = song ? by : by * 0.4;
+    cover.style.transform = '';
+    animate(cover, [across(at), REST], 320);
+    if (song) leave($('beside'), [across(at + (way === 'next' ? 1 : -1) * span()), across((way === 'next' ? 1 : -1) * span())], 320, OUT).then((done) => { if (done) hideBeside(); });
+  }
 };
-cover.addEventListener('pointerup', release);
-cover.addEventListener('pointercancel', release);
+for (const [area, sideways] of [[cover, true], [document.querySelector('#player > header'), false]]) {
+  area.addEventListener('pointerdown', (e) => grab(e, sideways));
+  area.addEventListener('pointermove', drag);
+  area.addEventListener('pointerup', release);
+  area.addEventListener('pointercancel', release);
+}
 cover.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 
 const jump = (to) => {
@@ -700,6 +1028,7 @@ const showPanel = (name) => {
   $('panel').turn = {};
   $('panel').replaceChildren();
   $('panel').scrollTop = 0;
+  if (name) animate($('panel'), [{ opacity: 0 }, { opacity: 1 }], 220, 'ease');
   if (name === 'queue') { findNow = true; askQueue(); drawQueue(true); }
   if (name === 'lyrics') loadLyrics();
   if (name === 'related') loadRelated();
@@ -765,17 +1094,22 @@ const followLyrics = () => {
   let index = -1;
   while (index + 1 < lines.length && lines[index + 1].seconds <= now) index += 1;
   if (index === line) return;
+  const fresh = line === -2; // they have only just come
   if (lines[line]) lines[line].button.classList.remove('on');
   line = index;
   if (!lines[index]) return;
   const { button } = lines[index];
   button.classList.add('on');
   if (Date.now() - touched > 3500) {
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('panel').scrollTo({ top: button.offsetTop - $('panel').clientHeight * 0.36, behavior: calm ? 'auto' : 'smooth' });
+    const top = button.offsetTop - $('panel').clientHeight * 0.36;
+    if (fresh) $('panel').scrollTop = top;
+    else glide($('panel'), button.parentElement, top);
   }
 };
-$('panel').addEventListener('touchmove', () => { touched = Date.now(); }, { passive: true });
+$('panel').addEventListener('touchmove', () => {
+  touched = Date.now();
+  if (lines && lines[0]) stop(lines[0].button.parentElement);
+}, { passive: true });
 
 /* --------------------------------------------------------- the PC's state */
 
@@ -795,20 +1129,24 @@ const listen = async () => {
       const news = await answer.json();
       const first = version === 0;
       version = news.version;
-      player = news.player;
+      const [before, after] = [neighbour('previous'), neighbour('next')];
+      const was = ahead;
+      player = settle(news.player);
+      wayTo = before && before.title === player.title && !(after && after.title === player.title) ? 'previous' : 'next';
       extras = { ...extras, ...news.extras };
-      base = heard = performance.now();
+      heard = performance.now();
+      if (!was || !ahead) base = heard;
       notice('');
       if (first && !views.size) showPlace();
       draw();
       drawExtras();
       const next = JSON.stringify(news.lists.queue);
-      if (next !== queueKey) { queueKey = next; queue = news.lists.queue; drawQueue(findNow); findNow = false; }
+      if (next !== queueKey) { queueKey = next; queue = news.lists.queue; drawQueue(findNow); findNow = false; prepare(); }
       // Another song may mean another queue, and does mean other lyrics.
       const current = `${player.title}|${player.artist}`;
       if (current !== song) {
         song = current;
-        if (panel === 'queue') setTimeout(askQueue, 600);
+        if (playerOpen) setTimeout(askQueue, 600); // who comes next?
         if (panel === 'lyrics') loadLyrics();
       }
     } catch (error) {
