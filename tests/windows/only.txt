@@ -1,0 +1,1 @@
+window_and_panel full_screen

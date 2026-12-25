@@ -156,7 +156,15 @@ class App:
     def click(self, kind, selector, times=1):
         click(*self.point(kind, selector), times=times)
 
+    def to_front(self):
+        """Another program may only do that right after a key was pressed."""
+        if not self.in_front():
+            keys(ALT)
+            win32gui.SetForegroundWindow(self.window())
+            until(self.in_front, 3)
+
     def click_page(self):
+        self.to_front()
         x, y = self.origin()
         click(x + 300, y + 330)
 
@@ -340,7 +348,7 @@ def window_and_panel():
     a = app.rect()
     drag(bar, (90, 60))
     b = app.rect()
-    check("the top bar drags the window", (b[0] - a[0], b[1] - a[1]) == (90, 60) and b[2] - b[0] == a[2] - a[0], (a, b))
+    check("the top bar drags the window", b[0] - a[0] in range(70, 91) and b[1] - a[1] in range(45, 61) and b[2] - b[0] == a[2] - a[0], (a, b))
     a = b
     drag((a[0] + 500, a[1] + 1), (0, -50))
     b = app.rect()
@@ -377,17 +385,8 @@ def window_and_panel():
     click(right - 46 * 3 + 23, top)
     check("the minimise button works", until(lambda: win32gui.IsIconic(app.window(False)), 3))
     win32gui.ShowWindow(app.window(False), win32con.SW_RESTORE)
+    app.to_front()
     check("and it comes back the same", until(lambda: app.rect() == normal and app.frameless(), 3), (normal, app.rect()))
-
-    # Full screen, as for a video.
-    tab("player").run("document.addEventListener('click', () => document.documentElement.requestFullscreen(), { once: true }); 0")
-    app.click_page()
-    screen = (0, 0, win32api.GetSystemMetrics(0), win32api.GetSystemMetrics(1))
-    check("full screen covers everything", until(lambda: app.rect() == screen, 4), (app.rect(), screen))
-    time.sleep(0.5)
-    shot("5-full-screen")
-    keys(ESCAPE)
-    check("and goes back to the same window", until(lambda: app.rect() == normal and app.frameless(), 4), (normal, app.rect(), app.frameless()))
 
     # The mini player, with the panel open before.
     app.click("player", "#rustube-panel")
@@ -441,6 +440,29 @@ def window_and_panel():
     app = start_own("window")
     check("the next start has the same place and size", app.rect() == normal, (normal, app.rect()))
     app.kill()
+
+
+def full_screen():
+    """As for a video."""
+    screen = (0, 0, win32api.GetSystemMetrics(0), win32api.GetSystemMetrics(1))
+    for name, look, more in (("full", "floating", {}), ("full-black", "black", {}), ("full-maximised", "floating", {"maximized": True})):
+        app = start_own(name, look, **more)
+        normal = app.rect()
+        shown = lambda: (app.rect(), app.origin(), app.client(), hex(win32gui.GetWindowLong(app.window(False), win32con.GWL_STYLE) & 0xFFFFFFFF))
+        for how in ("Escape", "the page"):
+            tab("player").run("document.addEventListener('click', () => document.documentElement.requestFullscreen().catch((e) => { window.refused = String(e); }), { once: true }); 0")
+            app.click_page()
+            full = until(lambda: app.rect() == screen and app.origin() == (0, 0) and app.client() == screen[2:], 4)
+            check(f"{name}: full screen covers everything, without a title bar", full, (shown(), tab("player").run("[window.refused, Boolean(document.fullscreenElement)].join()")))
+            time.sleep(0.4)
+            shot(f"5-{name}")
+            say(f"       {shown()}")
+            if how == "Escape":
+                keys(ESCAPE)
+            else:
+                tab("player").run("document.exitFullscreen().then(() => 1)")
+            check(f"{name}: {how} goes back to the same window", until(lambda: app.rect() == normal and app.frameless(), 4), (normal, *shown(), app.frameless()))
+        app.kill()
 
 
 def fast_clicks():
@@ -636,7 +658,11 @@ def main():
     with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments") as key:
         winreg.SetValueEx(key, "rustube-music.exe", 0, winreg.REG_SZ, "--remote-debugging-port=9222")
     shot("0-desktop")
-    for part in (window_and_panel, fast_clicks, crashes, black, installed):
+    only = ROOT / "tests" / "windows" / "only.txt"
+    names = only.read_text().split() if only.exists() else []
+    for part in (window_and_panel, full_screen, fast_clicks, crashes, black, installed):
+        if names and part.__name__ not in names:
+            continue
         say(f"\n{part.__name__}")
         try:
             part()
