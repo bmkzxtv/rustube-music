@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="112" alt="">
+
 # Rustube Music
 
 A small Windows app, written in Rust, that runs the official YouTube Music web
@@ -44,8 +46,8 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
   Tap the cover to play or pause, swipe it to change song, pull the player down to close it.
   Covers, colours and pages move with your finger, or hold still if the phone asks for less motion.
   The menu at its top right has the sleep timer and the equaliser presets.
-- **Discord status**: shows the song as "Listening to". Needs a free application ID, unless
-  one is built in (`APP_ID` in `src/discord.rs`).
+- **Discord status**: shows the song as "Listening to". Off until you turn it
+  on. With an application ID of your own it can carry another name.
 - **Automatic updates** from this project's GitHub releases. One switch turns them off.
 - **Taskbar buttons**: previous, play/pause and next when you point at the icon.
 - **Sleep timer**: 15 minutes to 2 hours with a gentle fade, or the end of this song.
