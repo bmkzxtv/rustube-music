@@ -14,7 +14,7 @@ ok     Escape in the search box leaves the panel alone
 ok     the button closes it again
 ok     opened by keyboard, the panel gets the keyboard
 ok     and Escape closes it there too
-FAILED the top bar drags the window   ((200, 120, 1396, 939), (283, 175, 1479, 994))
+ok     the top bar drags the window
 ok     the upper edge makes it taller
 ok     and the left one wider
 ok     and the right one narrower
@@ -25,79 +25,43 @@ ok     the maximise button works
 ok     and restores
 ok     the minimise button works
 ok     and it comes back the same
-FAILED full screen covers everything   ((223, 125, 1419, 994), (0, 0, 1920, 1080))
-ok     and goes back to the same window
-FAILED Ctrl+M makes the mini player, above other windows   ((1904, 1041), '0x40110')
-FAILED and back to the same window, without the panel   ((223, 125, 1419, 994), (0, 0, 1920, 1080), False, 0)
-FAILED it does not get smaller than it should   (284, 261)
+ok     Ctrl+M makes the mini player, above other windows
+ok     and back to the same window, without the panel
+FAILED it does not get smaller than it should   (284, 292)
 ok     over the player the panel has its own way out
 ok     and it works
-FAILED the X hides it in the tray   
+ok     the X hides it in the tray
 ok     a second start shows the first one
-FAILED at its place   ((223, 125, 1419, 994), (223, 125, 1419, 994), False)
-FAILED Quit ends it   still running
-FAILED window: it opens   
-FAILED window: and gets its page without a title bar   
-STOPPED Traceback (most recent call last):
-  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 642, in main
-    part()
-    ~~~~^^
-  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 441, in window_and_panel
-    app = start_own("window")
-  File "D:\a\rustube-music\rustube-music\tests\windows\app_test.py", line 256, in start_own
-    win32gui.SetForegroundWindow(app.window()) if not app.in_front() else None
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
-pywintypes.error: (1400, 'SetForegroundWindow', 'Invalid window handle.')
+ok     at its place
+ok     Quit ends it
+ok     window: it opens
+ok     window: and gets its page without a title bar
+ok     the next start has the same place and size
 
+full_screen
+ok     full: it opens
+ok     full: and gets its page without a title bar
+ok     full: full screen covers everything, without a title bar
+       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
+ok     full: Escape goes back to the same window
+ok     full: full screen covers everything, without a title bar
+       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
+ok     full: the page goes back to the same window
+ok     full-black: it opens
+ok     full-black: and gets its page without a title bar
+ok     full-black: full screen covers everything, without a title bar
+       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
+ok     full-black: Escape goes back to the same window
+ok     full-black: full screen covers everything, without a title bar
+       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
+ok     full-black: the page goes back to the same window
+ok     full-maximised: it opens
+ok     full-maximised: and gets its page without a title bar
+ok     full-maximised: full screen covers everything, without a title bar
+       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x15000000')
+ok     full-maximised: Escape goes back to the same window
+ok     full-maximised: full screen covers everything, without a title bar
+       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x15000000')
+ok     full-maximised: the page goes back to the same window
 
-fast_clicks
-ok     clicks: it opens
-ok     clicks: and gets its page without a title bar
-ok     opened and closed at once, the panel stays closed
-ok     and the next click opens it
-ok     clicks2: it opens
-ok     clicks2: and gets its page without a title bar
-ok     the mini player right after opening the panel
-ok     comes back without the panel
-
-crashes
-ok     crash: it opens
-ok     crash: and gets its page without a title bar
-ok     after a crash the title bar is there
-ok     the page is loaded again and takes over
-ok     after another one the title bar stays
-ok     and its X works
-ok     crash-mini: it opens
-ok     crash-mini: and gets its page without a title bar
-ok     crash-mini: it is small
-ok     the mini player comes through a crash
-ok     after another one it is a normal window again
-
-black
-ok     black: it opens
-ok     black: and gets its page without a title bar
-
-installed
-ok     version 0.8.0 installs
-ok     and runs
-ok     by itself it fetches 0.9.0 from GitHub
-ok     and installs it when it quits
-ok     0.9.0 runs
-ok     0.9.1 installs over it
-ok     the old one quit and the new one started
-ok     Windows lists the new version
-ok     YouTube Music opens with the program's button
-ok     without a title bar
-ok     its side panel opens
-       Edg/158.0.0.0, 1180x811, scale 1, health true
-       a song plays without an account: no, YouTube may not allow it on this machine
-       memory with YouTube Music open: 364 MB in 9 processes
-ok     Start with PC is written
-ok     it quits
-ok     started with the PC it waits in the tray
-ok     without a window
-ok     the uninstaller ends it and takes the program away
-ok     and everything it wrote
-ok     but not the sign-in and settings
-
-11 problems
+1 problems
