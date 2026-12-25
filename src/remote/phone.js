@@ -251,9 +251,10 @@ const showPlace = (way = '') => {
     if (wasHidden) element.scrollTop = view.scroll || 0;
     if (from) {
       const tab = (v) => ROOTS.some((r) => views.get(r.id) === v);
+      const before = atOnce;
       if (playerOpen) atOnce = true; // the player covers it
       slidePages(from.element, element, tab(from) && tab(view) ? 'fade' : way || 'fade');
-      atOnce = false;
+      atOnce = before; // the player and the sheet below may be part of the same step
     }
   }
   for (const button of $('tabs').children) {
@@ -730,6 +731,10 @@ const drawGlow = async (art) => {
   if (playerOpen) await animate(layer, [{ opacity: 0 }, { opacity: 1 }], 700, 'ease');
   for (const other of old) other.remove();
 };
+const showSmallCover = (art) => {
+  $('mini-art').hidden = !art;
+  if (art) $('mini-art').src = art;
+};
 const drawArt = async () => {
   const { art = '' } = player;
   if (art === shownArt) return;
@@ -737,8 +742,7 @@ const drawArt = async () => {
   const seen = shownArt !== null && playerOpen && !panel;
   shownArt = art;
   if (!same) {
-    $('mini-art').hidden = !art;
-    if (art) $('mini-art').src = art;
+    showSmallCover(art);
     drawGlow(art);
   }
   const img = makePicture(art), way = wayTo;
@@ -836,7 +840,7 @@ const goAhead = (song, way, img, from) => {
   base = performance.now();
   if (playerOpen && !panel) {
     shownArt = art;
-    $('mini-art').src = art;
+    showSmallCover(art);
     drawGlow(art);
     slideCover(way, img || makePicture(art), from);
   }

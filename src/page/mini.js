@@ -28,11 +28,11 @@ const buildMini = () => {
     .title { font-weight: 500; font-size: 15px; }
     .artist { color: rgba(255,255,255,.72); min-height: 1.35em; }
     .controls { display: flex; align-items: center; gap: 6px; margin: 5px 0 0 -8px; }
-    button { width: 34px; height: 34px; padding: 6px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; transition: scale .28s cubic-bezier(.3, 1.6, .5, 1); }
+    button { width: 34px; height: 34px; padding: 5px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; transition: scale .28s cubic-bezier(.3, 1.6, .5, 1); }
     button:active { scale: .86; }
     button:hover { background: rgba(255,255,255,.16); }
     button:focus-visible { outline: 2px solid #fff; }
-    button svg { display: block; width: 22px; height: 22px; }
+    button svg { display: block; width: 24px; height: 24px; }
     .toggle { display: grid; place-items: center; background: #fff; color: #111; }
     .toggle svg { grid-area: 1 / 1; transition: opacity .16s, transform .26s cubic-bezier(.2, .85, .25, 1); }
     .toggle:hover { background: #e4e4e7; }

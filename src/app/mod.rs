@@ -47,8 +47,13 @@ pub struct App {
     settings: Settings,
     data_dir: PathBuf,
     player: PlayerState,
-    /// Whether the panel is on screen. A closed one is kept for a while.
+    /// Whether the panel is wanted on screen. A closed one is kept for a while.
     panel_open: bool,
+    /// Whether its page has loaded. Until then it cannot be shown.
+    panel_ready: bool,
+    /// The page it was opened at, and whether with the keyboard.
+    panel_page: &'static str,
+    panel_keys: bool,
     panel_drawn: bool,
     panel_drop_at: Option<Instant>,
     /// Whether YouTube's top bar can take the place of the title bar.
@@ -60,9 +65,9 @@ pub struct App {
     painted: Option<((Look, Blur, bool), Colours)>,
     /// The backdrop as the pages get it.
     picture: Option<String>,
-    /// What the two pages were last told about the window.
     /// Whether the player's page has the typeface of the Floating look.
     font_sent: bool,
+    /// What the two pages were last told about the window.
     told_page: serde_json::Value,
     told_panel: serde_json::Value,
     equaliser_failed: bool,
@@ -170,6 +175,9 @@ impl App {
             data_dir,
             player: PlayerState::default(),
             panel_open: false,
+            panel_ready: false,
+            panel_page: "controls",
+            panel_keys: false,
             panel_drawn: false,
             panel_drop_at: None,
             bar_ready: false,
@@ -243,11 +251,11 @@ impl App {
     /// Returns true when the app should quit.
     pub fn on_user_event(&mut self, event: UserEvent, context: &mut WebContext) -> bool {
         match event {
-            UserEvent::Player(Message::Panel) => {
+            UserEvent::Player(Message::Panel { keys }) => {
                 if self.panel_open {
                     self.close_panel();
                 } else {
-                    self.open_panel("controls", context);
+                    self.open_panel("controls", keys, context);
                 }
             }
             UserEvent::Player(message) => return self.on_message(message),
@@ -284,7 +292,7 @@ impl App {
                 let _ = self.webview.load_url(&url);
             }
             UserEvent::Menu(event) => match self.tray.action(event.id()) {
-                Some(Action::Open(page)) => self.open_panel(page, context),
+                Some(Action::Open(page)) => self.open_panel(page, false, context),
                 Some(action) => return self.on_action(action),
                 None => {}
             },
@@ -302,9 +310,16 @@ impl App {
                 let again = self.crashed_at.is_some_and(|t| t.elapsed() < CRASH_PAUSE);
                 log(format_args!("the page crashed, again: {again}"));
                 self.crashed_at = Some(Instant::now());
+                // The buttons of a title bar were on that page, so Windows' own must
+                // be back, and the mini player would be a strip that does nothing.
+                self.loaded = false;
+                self.bar_ready = false;
                 if !again {
                     let _ = self.webview.reload();
+                } else if self.mini {
+                    self.set_mini(false);
                 }
+                self.refresh_frame();
             }
             UserEvent::Resized => {} // `tick` looks at the new state
             UserEvent::Panel(ask) => return self.on_ask(ask),
@@ -374,7 +389,7 @@ impl App {
                 log(format_args!("playing: {}", state.playing));
                 self.set_player(state);
             }
-            Message::Panel => {} // handled where web views can be made
+            Message::Panel { .. } => {} // handled where web views can be made
             Message::Bar { ready } => {
                 log(format_args!("top bar usable: {ready}"));
                 self.bar_ready = ready;

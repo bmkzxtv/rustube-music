@@ -155,7 +155,7 @@ def main():
 
         clear()
         page.click("#rustube-panel")
-        check("the button asks for the panel", sent("panel") == [{}])
+        check("the button asks for the panel", sent("panel") == [{"keys": False}])
         look({**BLACK, "buttons": False, "panel": True, "beside": 376})
         check("with the panel open, its window buttons are used", page.is_hidden("#rustube-window") and page.get_attribute("#rustube-panel", "aria-pressed") == "true" and style("ytmusic-nav-bar", "padding-right") == "0px")
         page.mouse.move(280, 32), page.mouse.down(), page.mouse.move(320, 50), page.mouse.up()

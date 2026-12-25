@@ -247,6 +247,26 @@ def main():
         page.click("#rustube-mini-button")
         check("the mini player has a button", sent("mini") == [{}])
 
+        # The keyboard and the side panel.
+        page.keyboard.press("Escape")
+        check("Escape does nothing without the panel", sent("panel") == [])
+        look({**FLOATING, "panel": True})
+        page.focus("ytmusic-search-box input")
+        page.keyboard.press("Escape")
+        check("nor while typing", sent("panel") == [])
+        page.evaluate("document.activeElement.blur(); const box = document.createElement('ytmusic-popup-container'), menu = document.createElement('tp-yt-iron-dropdown'); menu.style.cssText = 'position:fixed;display:block;width:9px;height:9px'; box.append(menu); document.body.append(box); 0")
+        page.keyboard.press("Escape")
+        check("nor while a menu of YouTube's is open", sent("panel") == [])
+        page.evaluate("document.querySelector('ytmusic-popup-container tp-yt-iron-dropdown').style.display = 'none'; 0")
+        page.keyboard.press("Escape")
+        check("then it closes the panel", sent("panel") == [{}], sent("panel"))
+        page.click("#rustube-panel")
+        page.focus("#rustube-panel")
+        page.keyboard.press("Enter")
+        check("the app knows whether the panel was opened by mouse or keyboard", sent("panel")[1:] == [{"keys": False}, {"keys": True}], sent("panel"))
+        page.evaluate("document.querySelector('ytmusic-popup-container').remove(); document.activeElement.blur(); 0")
+        look(FLOATING)
+
         # The playlists under Library.
         strip = lambda script: page.evaluate(f"(() => {{ const root = document.querySelector('#rustube-playlists').inside, all = [...root.querySelectorAll('.item')]; {script} }})()")
         names = lambda: strip("return all.map((b) => b.querySelector('.name').textContent);")
@@ -335,6 +355,14 @@ def main():
             width(w)
             titles.append((w, page.evaluate("document.querySelector('.content-info-wrapper').clientWidth")))
         check("there is always room for the title", all(t >= 60 for _, t in titles), titles)
+        # Signed out, a wider button takes the place of the account's picture.
+        page.evaluate("Object.assign(document.querySelector('.avatar').style, { width: '86px', borderRadius: '18px', marginLeft: '8px' }); 0")
+        problems = []
+        for w in (560, 521, 520, 480, 440, 420):
+            width(w)
+            problems += [(w, b) for b in page.evaluate(places)]
+        check("nor when signed out in a very small window", problems == [] and box("ytmusic-search-box")[2] - box("ytmusic-search-box")[0] >= 44, problems[:6])
+        page.evaluate("document.querySelector('.avatar').removeAttribute('style'); 0")
         width(1280)
 
         page.evaluate("scrollTo(0, 600); 0")
@@ -426,6 +454,73 @@ def main():
         page.wait_for_timeout(1700)
         check("if YouTube renames the player's parts, the lyrics button moves up", page.evaluate("document.querySelector('.right-content').contains(document.querySelector('#rustube-lyrics-button'))"))
         check("no script errors", errors == [], errors)
+        browser.close()
+
+        # Edges between two pixels look grey and soft. The browser really runs at these
+        # scales here: Playwright's own scale factor rounds places in another way.
+        def scaled(scale, width, height):
+            browser = p.chromium.launch(args=[f"--force-device-scale-factor={scale}", f"--window-size={round(width / scale)},{round(height / scale)}", "--hide-scrollbars"])
+            page = browser.new_context(no_viewport=True).new_page()
+            page.add_init_script("const shadow = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { return shadow.call(this, { ...o, mode: 'open' }); };")
+            page.add_init_script("window.ipc = { postMessage() {} };")
+            page.add_init_script(SCRIPT)
+            page.route("https://music.youtube.com/**", lambda r: r.fulfill(body=PAGE, content_type="text/html; charset=utf-8"))
+            page.route("https://lh3.googleusercontent.com/**", lambda r: r.fulfill(body=cover(1), content_type="image/png"))
+            page.goto("https://music.youtube.com/")
+            page.wait_for_timeout(300)
+            page.evaluate(f"window.__rustube('frame', {json.dumps({**FLOATING, 'scale': scale, 'picture': None, 'tint': '#101010'})})")
+            # YouTube's icons fill a 24 grid; a frame in that grid shows whether it is met.
+            page.evaluate("""() => { for (const e of document.querySelectorAll('ytmusic-player-bar yt-icon-button')) {
+              if (getComputedStyle(e).display === 'none') continue;
+              const size = getComputedStyle(e).getPropertyValue('--yt-icon-button-icon-width');
+              e.style.display = 'grid'; e.style.placeItems = 'center';
+              e.innerHTML = `<div style="width:${size};height:${size}"><svg class="drawn" viewBox="0 0 24 24" style="display:block" fill="currentColor"><path d="M4 4h16v2H4zM4 18h16v2H4zM4 6h2v12H4zM18 6h2v12h-2z"/></svg></div>`;
+            } }""")
+            page.wait_for_timeout(500)
+            return browser, page
+
+        def edges(page, scale):
+            """The icons with more shades than their own and what is behind them, and how many were seen."""
+            picture = Image.open(BytesIO(page.screenshot())).convert("L")
+            boxes = page.evaluate("() => [...document.querySelectorAll('ytmusic-player-bar .drawn'), ...document.querySelector('#rustube-window').shadowRoot.querySelectorAll('.minimize svg, .maximize svg')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }).filter((r) => r[2] > r[0])")
+            soft, seen = [], 0
+            for box in boxes:
+                # The play button's icon is larger and meets the grid at 150% only.
+                if box[2] - box[0] > 30 and scale != 1.5:
+                    continue
+                shades = picture.crop([round(v * scale) for v in box]).getcolors()
+                low, high = min(c for _, c in shades), max(c for _, c in shades)
+                seen += high - low > 60
+                between = [(n, c) for n, c in shades if n >= 8 and low + 20 < c < high - 20]
+                if between:
+                    soft.append((box, between))
+            return soft, seen
+
+        for scale in (1, 1.5, 2):
+            browser, page = scaled(scale, 3840, 2088)
+            soft, seen = edges(page, scale)
+            check(f"icons and the window's signs have sharp edges at {scale * 100:.0f}%", soft == [] and seen >= 6, (soft, seen))
+            browser.close()
+        between = []
+        for width_ in (2202, 1918, 1665, 1356, 1050):
+            browser, page = scaled(1.5, width_, 1201)
+            between += [(width_, *c) for c in edges(page, 1.5)[0]]
+            browser.close()
+        check("in windows of any width", between == [], between[:5])
+
+        browser, page = scaled(1.5, 1920, 1080)
+        whole = page.evaluate("[...document.querySelectorAll('ytmusic-player-bar .rustube-button svg, #rustube-panel svg')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width * 100) / 100, Math.round(r.height * 100) / 100]; })")
+        check("the app's icons have the size they are drawn for", len(whole) == 3 and all(s == [24, 24] for s in whole), whole)
+        source = "document.querySelector('ytmusic-player-bar img.image').currentSrc"
+        page.evaluate("document.querySelector('ytmusic-player-bar img.image').src = 'https://lh3.googleusercontent.com/1=w60-h60-l90-rj'; 0")
+        page.wait_for_timeout(300)
+        check("the small cover comes in a larger size", page.evaluate(source).endswith("/1=w208-h208-l90-rj"), page.evaluate(source))
+        page.evaluate("document.querySelector('ytmusic-player-bar img.image').src = 'https://lh3.googleusercontent.com/2/other.jpg'; 0")
+        page.wait_for_timeout(300)
+        check("and a picture without sizes stays as it is", page.evaluate(source).endswith("/2/other.jpg"), page.evaluate(source))
+        browser.close()
+
+        browser = p.chromium.launch()
         # A WebView2 from before 2025 lacks two things that the look uses.
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         page.add_init_script("const take = CSSStyleSheet.prototype.replaceSync; CSSStyleSheet.prototype.replaceSync = function (css) { return take.call(this, css.replaceAll('shape(', 'unknown(').replaceAll('animation-timeline', 'x-unknown')); };")

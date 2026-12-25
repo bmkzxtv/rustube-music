@@ -32,7 +32,7 @@
   .floating #window button { height: 52px; }
   #window button:hover { background: rgba(255, 255, 255, .1); }
   #window #shut:hover { background: #c42b1c; }
-  #window svg { width: 10px; height: 10px; overflow: visible; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
+  #window svg { overflow: visible; stroke-linecap: butt; stroke-linejoin: miter; }
   #edge { display: none; position: fixed; top: 0; left: 0; right: 0; height: 5px; z-index: 9; cursor: ns-resize; }
 
   main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; background: var(--card); scrollbar-width: none; }
@@ -46,11 +46,11 @@
   .status:empty { display: none; }
   a { color: var(--accent); }
 
-  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
   .tile { display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 12px 0 14px; border-radius: 16px; background: var(--tile); text-align: left; transition: background .16s, color .16s; }
   .tile:hover { box-shadow: inset 0 0 0 99px var(--hover); }
   .tile[aria-pressed="true"] { background: var(--accent); color: #000; }
-  .tile svg { flex: none; width: 22px; height: 22px; }
+  .tile svg { flex: none; width: 24px; height: 24px; }
   .tile > span { min-width: 0; }
   .tile b, .tile span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile b { font-weight: 600; }
@@ -64,11 +64,11 @@
   #sleep button:last-child { flex: 2; }
 
   .box { border-radius: 16px; background: var(--box); }
-  .link { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 12px 0 16px; border-radius: 16px; text-align: left; }
+  .link { display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 12px 0 16px; border-radius: 16px; text-align: left; }
   .link:hover { box-shadow: inset 0 0 0 99px var(--hover); }
   .link b { flex: 1; font-weight: 500; }
   .link span { overflow: hidden; color: var(--dim); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-  .link > svg:last-child { flex: none; width: 18px; height: 18px; transition: transform .16s; }
+  .link > svg:last-child { flex: none; width: 20px; height: 20px; transition: transform .16s; }
   .link:hover > svg:last-child { transform: translateX(3px); }
   .link.tall { height: 64px; gap: 14px; }
   .link.tall div { flex: 1; min-width: 0; }
@@ -152,9 +152,9 @@
   <h1 id="title">Controls</h1>
   <button id="close" aria-label="Close controls" title="Close (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="window" hidden>
-    <button id="minimize" aria-label="Minimise" title="Minimise" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5H10"/></svg></button>
-    <button id="maximize" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path/></svg></button>
-    <button id="shut" aria-label="Close" title="Close" tabindex="-1"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0L10 10M10 0L0 10"/></svg></button>
+    <button id="minimize" aria-label="Minimise" title="Minimise" tabindex="-1"><svg aria-hidden="true"><path/></svg></button>
+    <button id="maximize" tabindex="-1"><svg aria-hidden="true"><path/></svg></button>
+    <button id="shut" aria-label="Close" title="Close" tabindex="-1"><svg aria-hidden="true"><path/></svg></button>
   </div>
 </header>
 
@@ -162,11 +162,11 @@
   <section id="controls">
     <div class="tiles">
       <button class="tile" id="sleep-tile" aria-expanded="false" aria-controls="sleep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg><span><b>Sleep timer</b><span></span></span></button>
-      <button class="tile" id="discord-tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-7l-4 3.5V16H5z"/></svg><span><b>Discord</b><span></span></span></button>
+      <button class="tile" id="discord-tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v12h-7l-4 3v-3H5z"/></svg><span><b>Discord</b><span></span></span></button>
       <div class="choices" id="sleep" role="group" aria-label="Sleep timer" hidden></div>
-      <button class="tile" data-switch="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4zM7.5 11h.01M12 11h.01M16.5 11h.01M8 14.5h8"/></svg><span><b>Shortcuts</b><span></span></span></button>
+      <button class="tile" data-switch="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3zM7 11h.01M12 11h.01M17 11h.01M9 14h6"/></svg><span><b>Shortcuts</b><span></span></span></button>
       <button class="tile" data-switch="close-to-tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7 7a7 7 0 1 0 10 0"/></svg><span><b>Keep playing</b><span></span></span></button>
-      <button class="tile" data-switch="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9.5h16"/></svg><span><b>Start with PC</b><span></span></span></button>
+      <button class="tile" data-switch="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 9h18"/></svg><span><b>Start with PC</b><span></span></span></button>
       <button class="tile" id="updates-tile" data-go="updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2-5M17 3.5V7.5h-4"/></svg><span><b>Updates</b><span></span></span></button>
     </div>
     <div class="box sound-box">
@@ -174,9 +174,10 @@
       <div id="small" aria-hidden="true"></div>
       <div class="choices" id="quick"></div>
     </div>
-    <button class="box link tall" data-go="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg><div><b>Phone</b><span id="phone-short"></span></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="box link tall" data-go="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 17h2"/></svg><div><b>Phone</b><span id="phone-short"></span></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <div class="box">
       <button class="link" data-go="appearance"><b>Appearance</b><span id="look-short"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="link" data-go="discord"><b>Discord ID</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <button class="link" data-go="about"><b>About Rustube Music</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
     <div class="foot"><button id="mini" title="Ctrl+M">Mini player</button><button id="reload" title="Load YouTube Music again">Reload</button><button id="quit">Quit</button></div>
@@ -364,12 +365,33 @@ const frame = (data) => {
   page.style.setProperty('--dots', String(devicePixelRatio));
   for (const [name, value] of Object.entries({ accent: data.accent, tint: data.tint, picture: data.picture ? `url("${data.picture}")` : 'none', beside: `${data.beside || 0}px` })) page.style.setProperty(`--${name}`, value);
   $('window').hidden = !data.frameless;
-  $('close').hidden = data.frameless;
+  // With a title bar of its own the panel is closed by the button that opened it.
+  // In a narrow window it lies on top of that one.
+  $('close').hidden = Boolean(data.frameless && !data.covers);
+  // An X beside the window's X would be a trap.
+  $('close').querySelector('path').setAttribute('d', data.frameless ? 'M5 6l6 6-6 6M13 6l6 6-6 6' : 'M6 6l12 12M18 6L6 18');
   $('edge').style.display = data.frameless && !data.maximized ? 'block' : 'none';
   const label = data.maximized ? 'Restore' : 'Maximise';
   $('maximize').title = label;
   $('maximize').setAttribute('aria-label', label);
-  $('maximize').querySelector('path').setAttribute('d', data.maximized ? 'M.5 2.5H7.5V9.5H.5ZM2.5 2.5V.5H9.5V7.5H7.5' : 'M.5 .5H9.5V9.5H.5Z');
+  // Drawn in the monitor's own pixels, as in the player's page (topbar.js).
+  const scale = data.scale || 1, all = Math.round(10 * scale), line = Math.max(1, Math.round(scale)), half = line / 2, gap = Math.round(2 * scale);
+  const signs = {
+    minimize: `M0 ${Math.floor(all / 2) + (half % 1)}H${all}`,
+    maximize: data.maximized
+      ? `M${half} ${gap + half}H${all - gap - half}V${all - half}H${half}ZM${gap + half} ${gap}V${half}H${all - half}V${all - gap - half}H${all - gap}`
+      : `M${half} ${half}H${all - half}V${all - half}H${half}Z`,
+    shut: `M${half} ${half}L${all - half} ${all - half}M${all - half} ${half}L${half} ${all - half}`,
+  };
+  for (const [id, d] of Object.entries(signs)) {
+    const sign = $(id).querySelector('svg');
+    sign.setAttribute('viewBox', `0 0 ${all} ${all}`);
+    Object.assign(sign.style, { width: `${all / scale}px`, height: `${all / scale}px`, strokeWidth: String(line) });
+    sign.firstChild.setAttribute('d', d);
+    Object.assign(sign.style, { position: 'relative', left: '0', top: '0' });
+    const { left, top } = sign.getBoundingClientRect(), off = (at) => `${(Math.round(at * scale) - at * scale) / scale}px`;
+    Object.assign(sign.style, { left: off(left), top: off(top) });
+  }
 };
 
 // ---------------------------------------------------------------- controls
@@ -394,6 +416,7 @@ $('mini').onclick = () => post({ type: 'mini' });
 $('reload').onclick = () => post({ type: 'reload' });
 $('quit').onclick = () => post({ type: 'quit' });
 $('discord-tile').onclick = () => {
+  if (!now) return;
   const { on, id, built_in, kind } = now.discord;
   // One tap is enough, unless there is something to type or to put right.
   if ((built_in || id) && kind !== 'bad') post({ type: 'discord', on: !on, id });
@@ -517,7 +540,7 @@ $('phone-copy').onclick = () => {
 // -------------------------------------------------------------- appearance
 const LOOKS = { black: 'Black frame', floating: 'Floating' };
 const BLURS = { off: 'One dark colour from the cover. The lightest choice for your PC.', reduced: 'A hint of the cover behind the cards.', full: 'The cover behind the cards, softly blurred. It is drawn once for each song and then stands still.' };
-const sendLook = (change) => post({ type: 'look', look: now.look.look, blur: now.look.blur, ...change });
+const sendLook = (change) => now && post({ type: 'look', look: now.look.look, blur: now.look.blur, ...change });
 for (const button of document.querySelectorAll('[data-look]')) button.onclick = () => sendLook({ look: button.dataset.look });
 for (const button of document.querySelectorAll('[data-blur]')) button.onclick = () => sendLook({ blur: button.dataset.blur });
 

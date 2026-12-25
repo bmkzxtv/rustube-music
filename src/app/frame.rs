@@ -22,7 +22,7 @@ const KEEP_PANEL: Duration = Duration::from_secs(90);
 /// The colours of the covers seen last.
 #[derive(Default)]
 pub struct Covers {
-    known: Vec<(String, Option<Colours>)>,
+    known: Vec<(String, Colours)>,
     /// The cover whose colours are shown or on their way.
     wanted: String,
     now: Colours,
@@ -48,7 +48,7 @@ impl App {
             self.frameless = frameless;
             self.frame.set_frameless(frameless);
         }
-        let docked = self.panel_open && !self.mini && !self.fullscreen;
+        let docked = self.panel_open && self.panel_ready && !self.mini && !self.fullscreen;
         let floating = self.floating();
         let look = (self.settings.look, self.settings.blur, floating);
         if self.painted.as_ref() != Some(&(look, self.covers.now.clone())) {
@@ -58,7 +58,8 @@ impl App {
         self.frame.set_docked(docked);
 
         let scale = self.window.scale_factor();
-        let size = self.window.inner_size().to_logical::<f64>(scale);
+        let size = self.window.inner_size().cast::<i32>();
+        let (player, side) = layout::places((size.width, size.height), scale, docked);
         let shared = json!({
             "frameless": frameless,
             "maximized": platform::is_maximized(&self.window),
@@ -79,7 +80,7 @@ impl App {
             "buttons": !docked,
             "panel": docked,
             // How much of the window lies beside this page. The picture goes on there.
-            "beside": if docked { layout::PANEL } else { 0.0 },
+            "beside": f64::from((size.width - player.width).max(0)) / scale,
         }));
         if self.told_page != page {
             if floating && self.loaded && !self.font_sent {
@@ -91,7 +92,9 @@ impl App {
         }
         if let Some(panel) = &self.panel {
             let data = with(json!({
-                "beside": (size.width - layout::PANEL).max(0.0),
+                "beside": f64::from(side.x) / scale,
+                // Then it hides the button in the player's page that closes it.
+                "covers": docked && layout::covers(player, side),
             }));
             if self.told_panel != data {
                 panel.show_frame(&data);
@@ -131,17 +134,25 @@ impl App {
 
     // ------------------------------------------------------------ side panel
 
-    /// Opens the panel at this page, or goes there if it is open.
-    pub(super) fn open_panel(&mut self, page: &'static str, context: &mut WebContext) {
+    /// Opens the panel at this page, or goes there if it is open. With `keys` the
+    /// keyboard goes along. Otherwise it stays with the player, where the space bar
+    /// still stops the music.
+    pub(super) fn open_panel(&mut self, page: &'static str, keys: bool, context: &mut WebContext) {
         if self.mini {
             self.set_mini(false);
         }
         if !self.webview_visible() {
             self.set_shown(true);
         }
-        if let Some(panel) = &self.panel {
-            panel.go(page);
-            return self.reveal_panel();
+        self.panel_open = true;
+        self.panel_page = page;
+        self.panel_keys = keys;
+        self.panel_drop_at = None;
+        if self.panel.is_some() {
+            if self.panel_ready {
+                self.reveal_panel();
+            }
+            return; // or as soon as its page has loaded
         }
         let scale = self.window.scale_factor();
         let size = self.window.inner_size().cast::<i32>();
@@ -154,18 +165,32 @@ impl App {
                 self.told_panel = Value::Null;
             }
             Err(error) => {
+                self.panel_open = false;
                 platform::show_error(&format!("The settings could not be opened.\n\n{error}"));
             }
         }
     }
 
+    /// The panel's page has loaded. Someone may have closed it again meanwhile.
+    pub(super) fn on_panel_ready(&mut self) {
+        self.panel_ready = true;
+        self.told_panel = Value::Null;
+        if self.panel_open {
+            self.reveal_panel();
+        }
+    }
+
     /// Shows a panel whose page is ready.
-    pub(super) fn reveal_panel(&mut self) {
+    fn reveal_panel(&mut self) {
         log(format_args!("panel open"));
-        self.panel_open = true;
-        self.panel_drop_at = None;
         self.refresh_panel(); // the network may have changed
+        if let Some(panel) = &self.panel {
+            panel.go(self.panel_page);
+        }
         self.refresh_frame();
+        if let Some(panel) = self.panel.as_ref().filter(|_| self.panel_keys) {
+            let _ = panel.webview().focus();
+        }
     }
 
     pub(super) fn close_panel(&mut self) {
@@ -189,6 +214,7 @@ impl App {
             self.panel_drop_at = None;
             self.frame.set_panel(None);
             self.panel = None;
+            self.panel_ready = false;
             self.panel_drawn = false;
         }
     }
@@ -211,7 +237,7 @@ impl App {
             return;
         }
         if let Some((_, known)) = self.covers.known.iter().find(|(a, _)| a == art) {
-            self.covers.now = known.clone().unwrap_or_default();
+            self.covers.now = known.clone();
             return self.refresh_frame();
         }
         let (proxy, art) = (self.proxy.clone(), art.clone());
@@ -230,6 +256,9 @@ impl App {
             self.covers.now = found.clone().unwrap_or_default();
             self.refresh_frame();
         }
+        // Without an answer, for example while the network was away, the song gets
+        // another try when it comes back.
+        let Some(found) = found else { return };
         if self.covers.known.len() >= 60 {
             self.covers.known.remove(0);
         }

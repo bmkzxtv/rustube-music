@@ -170,13 +170,16 @@ fn build_window(
     settings: &Settings,
     visible: bool,
 ) -> Result<Window, Box<dyn Error>> {
-    let icon = match platform::window_icon() {
-        Some(icon) => icon,
-        None => Icon::from_rgba(ICON_RGBA.to_vec(), ICON_SIZE, ICON_SIZE)?,
+    let builder = match platform::with_icons(WindowBuilder::new()) {
+        Some(builder) => builder,
+        None => WindowBuilder::new().with_window_icon(Some(Icon::from_rgba(
+            ICON_RGBA.to_vec(),
+            ICON_SIZE,
+            ICON_SIZE,
+        )?)),
     };
-    let mut builder = WindowBuilder::new()
+    let mut builder = builder
         .with_title("Rustube Music")
-        .with_window_icon(Some(icon))
         .with_theme(Some(Theme::Dark))
         .with_background_color((3, 3, 3, 255))
         .with_inner_size(LogicalSize::new(settings.width, settings.height))

@@ -4,7 +4,7 @@
 // YouTube's slim menu has only its three pages. The covers come from the list
 // that the Library shows; see browse.js. Without playlists there is no strip.
 
-const strip = { host: null, items: [], asked: 0, tries: 0, drawn: '' };
+const strip = { items: [], asked: 0, tries: 0, drawn: '' };
 
 // Playlists are pages whose name starts with VL.
 const readPlaylists = (answer) => {
