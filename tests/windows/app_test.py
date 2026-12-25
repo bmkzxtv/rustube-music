@@ -245,6 +245,9 @@ def start_own(name, look="floating", **more):
     app.settings = file
     check(f"{name}: it opens", until(app.window, 30))
     check(f"{name}: and gets its page without a title bar", until(app.frameless, 30))
+    if not until(targets, 10):
+        browser = [p for p in psutil.Process(app.pid).children(recursive=True) if "--type=" not in " ".join(p.cmdline())]
+        say("       no way into the pages: " + (" ".join(browser[0].cmdline()) if browser else "no browser")[:1500])
     time.sleep(1.5)
     win32gui.SetForegroundWindow(app.window()) if not app.in_front() else None
     return app
@@ -604,6 +607,10 @@ def installed():
 def main():
     say(f"Windows {sys.getwindowsversion().build}, screen {win32api.GetSystemMetrics(0)}x{win32api.GetSystemMetrics(1)}")
     serve()
+    # Lets the test look into the pages. A program with administrator rights, as here,
+    # does not take this from the environment.
+    with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments") as key:
+        winreg.SetValueEx(key, "rustube-music.exe", 0, winreg.REG_SZ, "--remote-debugging-port=9222")
     shot("0-desktop")
     for part in (window_and_panel, fast_clicks, crashes, black, installed):
         say(f"\n{part.__name__}")
@@ -611,7 +618,7 @@ def main():
             part()
         except Exception:
             FAILED.append(part.__name__)
-            say("STOPPED " + traceback.format_exc())
+            say("STOPPED " + "".join(traceback.format_exc().splitlines(True)[-14:]))
             shot(f"stopped-{part.__name__}")
         for process in psutil.process_iter(["name"]):
             if process.info["name"] in ("rustube-music.exe", "notepad.exe", "Notepad.exe"):
