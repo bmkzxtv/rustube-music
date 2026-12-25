@@ -528,9 +528,24 @@ def installed():
     version = re.search(r"(\d+\.\d+\.\d+)\.exe", setup.name)[1]
     older = PROGRAM / "older.exe"
     urllib.request.urlretrieve("https://github.com/bmkzxtv/rustube-music/releases/download/v0.8.0/Rustube-Music-Setup-0.8.0.exe", older)
+    (HOME / "Rustube Music").mkdir(exist_ok=True)
+    (HOME / "Rustube Music" / "settings.json").write_text(json.dumps({"close_to_tray": False, "auto_update": True}))
     check("version 0.8.0 installs", subprocess.run([older, "/S"], timeout=90).returncode == 0 and INSTALLED.exists())
+
+    # The real thing: it finds the newest release on GitHub and installs it when it quits.
+    with urllib.request.urlopen("https://github.com/bmkzxtv/rustube-music/releases/latest", timeout=20) as answer:
+        latest = answer.geturl().rsplit("/v", 1)[1]
+    app = App(INSTALLED)
+    check("and runs", until(app.window, 20))
+    file = until(lambda: next((HOME / "Rustube Music" / "updates").glob("*.exe"), None), 90, 0.5)
+    check(f"by itself it fetches {latest} from GitHub", file and latest in file.name, file)
+    time.sleep(3)
+    win32gui.PostMessage(app.window(), win32con.WM_CLOSE, 0, 0)
+    check("and installs it when it quits", until(lambda: registry(UNINSTALL, "DisplayVersion") == latest, 40), registry(UNINSTALL, "DisplayVersion"))
+    time.sleep(4)
+
     App(INSTALLED)
-    check("and runs", until(running, 10))
+    check(f"{latest} runs", until(running, 10))
     time.sleep(8)
     before = {p.pid for p in running()}
     # Exactly what the program does when it updates itself.
