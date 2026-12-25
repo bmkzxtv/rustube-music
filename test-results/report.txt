@@ -27,7 +27,7 @@ ok     the minimise button works
 ok     and it comes back the same
 ok     Ctrl+M makes the mini player, above other windows
 ok     and back to the same window, without the panel
-FAILED it does not get smaller than it should   (284, 292)
+ok     pulled together, it stops at 420 by 480
 ok     over the player the panel has its own way out
 ok     and it works
 ok     the X hides it in the tray
@@ -39,6 +39,10 @@ ok     window: and gets its page without a title bar
 ok     the next start has the same place and size
 
 full_screen
+ok     full-mini: it opens
+ok     full-mini: and gets its page without a title bar
+       from the mini player: (0, 0, 1920, 1080) (1920, 1080)
+ok     full screen from the mini player ends in the same window
 ok     full: it opens
 ok     full: and gets its page without a title bar
 ok     full: full screen covers everything, without a title bar
@@ -64,4 +68,54 @@ ok     full-maximised: full screen covers everything, without a title bar
        ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x15000000')
 ok     full-maximised: the page goes back to the same window
 
-1 problems
+fast_clicks
+ok     clicks: it opens
+ok     clicks: and gets its page without a title bar
+ok     opened and closed at once, the panel stays closed
+ok     and the next click opens it
+ok     clicks2: it opens
+ok     clicks2: and gets its page without a title bar
+ok     the mini player right after opening the panel
+ok     comes back without the panel
+
+crashes
+ok     crash: it opens
+ok     crash: and gets its page without a title bar
+ok     after a crash the title bar is there
+ok     the page is loaded again and takes over
+ok     after another one the title bar stays
+ok     and its X works
+ok     crash-mini: it opens
+ok     crash-mini: and gets its page without a title bar
+ok     crash-mini: it is small
+ok     the mini player comes through a crash
+ok     after another one it is a normal window again
+
+black
+ok     black: it opens
+ok     black: and gets its page without a title bar
+
+installed
+ok     version 0.8.0 installs
+ok     and runs
+ok     by itself it fetches 0.9.0 from GitHub
+ok     and installs it when it quits
+ok     0.9.0 runs
+ok     0.9.1 installs over it
+ok     the old one quit and the new one started
+ok     Windows lists the new version
+ok     YouTube Music opens with the program's button
+ok     without a title bar
+ok     its side panel opens
+       Edg/158.0.0.0, 1180x811, scale 1, health true
+       a song plays without an account: no, YouTube may not allow it on this machine
+       memory with YouTube Music open: 388 MB in 9 processes
+ok     Start with PC is written
+ok     it quits
+ok     started with the PC it waits in the tray
+ok     without a window
+ok     the uninstaller ends it and takes the program away
+ok     and everything it wrote
+ok     but not the sign-in and settings
+
+all fine
