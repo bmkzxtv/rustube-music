@@ -10,8 +10,11 @@ pub enum Message {
     /// The script is running in a freshly loaded page.
     Ready,
     State(PlayerState),
-    /// The button for the side panel was clicked.
-    Panel,
+    /// The button for the side panel was clicked, or pressed on the keyboard.
+    Panel {
+        #[serde(default)]
+        keys: bool,
+    },
     /// Whether the top bar can do the work of a title bar.
     Bar {
         ready: bool,
@@ -311,6 +314,14 @@ mod tests {
         );
         assert!(!state.art.is_empty());
         assert_eq!(parse(r#"{"type":"eq-failed"}"#), Some(Message::EqFailed));
+        assert_eq!(
+            parse(r#"{"type":"panel"}"#),
+            Some(Message::Panel { keys: false })
+        );
+        assert_eq!(
+            parse(r#"{"type":"panel","keys":true}"#),
+            Some(Message::Panel { keys: true })
+        );
         assert_eq!(
             parse(r#"{"type":"window","act":"size-top"}"#),
             Some(Message::Window { act: Act::SizeTop })

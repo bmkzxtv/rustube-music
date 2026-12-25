@@ -109,7 +109,7 @@ pub fn tray_icon() -> Option<tray_icon::Icon> {
     None
 }
 
-pub fn window_icon() -> Option<tao::window::Icon> {
+pub fn with_icons(_builder: tao::window::WindowBuilder) -> Option<tao::window::WindowBuilder> {
     None
 }
 

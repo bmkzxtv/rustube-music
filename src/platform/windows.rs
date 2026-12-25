@@ -64,8 +64,8 @@ use windows::{
         UI::{
             Shell::ShellExecuteW,
             WindowsAndMessaging::{
-                AllowSetForegroundWindow, IsZoomed, MessageBoxW, ASFW_ANY, IDYES, MB_ICONERROR,
-                MB_ICONINFORMATION, MB_YESNO, SW_SHOWNORMAL,
+                AllowSetForegroundWindow, GetSystemMetrics, IsZoomed, MessageBoxW, ASFW_ANY, IDYES,
+                MB_ICONERROR, MB_ICONINFORMATION, MB_YESNO, SM_CXICON, SM_CXSMICON, SW_SHOWNORMAL,
             },
         },
     },
@@ -588,7 +588,18 @@ pub fn tray_icon() -> Option<tray_icon::Icon> {
     tray_icon::Icon::from_resource(1, None).ok()
 }
 
-pub fn window_icon() -> Option<tao::window::Icon> {
-    use tao::platform::windows::IconExtWindows;
-    tao::window::Icon::from_resource(1, None).ok()
+/// The small icon for the title bar and the large one for the taskbar and Alt+Tab.
+/// With only one of them, Windows would shrink or stretch it for the other place.
+pub fn with_icons(builder: tao::window::WindowBuilder) -> Option<tao::window::WindowBuilder> {
+    use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
+    let load = |metric| {
+        let size = unsafe { GetSystemMetrics(metric) } as u32;
+        tao::window::Icon::from_resource(1, Some(tao::dpi::PhysicalSize::new(size, size))).ok()
+    };
+    let (small, large) = (load(SM_CXSMICON)?, load(SM_CXICON)?);
+    Some(
+        builder
+            .with_window_icon(Some(small))
+            .with_taskbar_icon(Some(large)),
+    )
 }

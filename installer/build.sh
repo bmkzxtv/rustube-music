@@ -10,7 +10,8 @@ cargo build --release --target $target
 rm -rf dist
 mkdir -p dist/Rustube-Music
 cp target/$target/release/rustube-music.exe README.md LICENSE THIRD-PARTY.txt dist/Rustube-Music/
-cp "$(ls -t target/$target/release/build/webview2-com-sys-*/out/x64/WebView2Loader.dll | head -1)" dist/Rustube-Music/
+# Newer versions of Rust keep it in another folder.
+cp "$(find target/$target/release/build -path '*webview2-com-sys*' -path '*x64*' -name WebView2Loader.dll | head -1)" dist/Rustube-Music/
 makensis -V2 -DVERSION="$version" -DFILES="$PWD/dist/Rustube-Music" installer/rustube-music.nsi
 mv "installer/Rustube-Music-Setup-$version.exe" dist/
 ls -l dist

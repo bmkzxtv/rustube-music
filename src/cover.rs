@@ -45,14 +45,20 @@ impl Default for Colours {
 
 /// The address of a small JPEG version of a cover on Google's servers.
 pub fn thumbnail(art: &str) -> String {
+    let plain = art.split('?').next().unwrap_or(art);
     if art.contains("ytimg.com/") {
-        // These also come as WebP, under a path of its own.
-        return art.replace("/vi_webp/", "/vi/").replace(".webp", ".jpg");
+        // These also come as WebP, under a path of its own. What follows the question
+        // mark is signed for that very path, so it cannot come along.
+        return if plain.contains("/vi_webp/") || plain.ends_with(".webp") {
+            plain.replace("/vi_webp/", "/vi/").replace(".webp", ".jpg")
+        } else {
+            art.to_owned()
+        };
     }
     let size = "=w120-h120-l90-rj";
-    match art.rsplit_once('=') {
+    match plain.rsplit_once('=') {
         Some((picture, options)) if !options.contains('/') => format!("{picture}{size}"),
-        _ => format!("{art}{size}"),
+        _ => format!("{plain}{size}"),
     }
 }
 
@@ -549,7 +555,14 @@ mod tests {
         );
         assert_eq!(
             thumbnail("https://i.ytimg.com/vi_webp/x/hqdefault.webp?a=b"),
-            "https://i.ytimg.com/vi/x/hqdefault.jpg?a=b"
+            "https://i.ytimg.com/vi/x/hqdefault.jpg"
+        );
+        // This one is what its signature is for.
+        let signed = "https://i.ytimg.com/vi/x/hq720.jpg?sqp=a&rs=b=";
+        assert_eq!(thumbnail(signed), signed);
+        assert_eq!(
+            thumbnail("https://lh3.googleusercontent.com/abc=w60-h60?x=1"),
+            "https://lh3.googleusercontent.com/abc=w120-h120-l90-rj"
         );
     }
 

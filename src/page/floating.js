@@ -69,7 +69,7 @@ html.rustube-floating {
     & ytmusic-cast-button { display: none !important; }
   }
   &.rustube-buttons ytmusic-nav-bar .right-content.right-content { padding-right: calc(156px * var(--rustube-zoom, 1)) !important; }
-  & #rustube-panel { width: 42px; height: 38px; margin: 0 10px 0 0; padding: 9px 11px; border-radius: 19px; }
+  & #rustube-panel { width: 44px; height: 36px; margin: 0 10px 0 0; padding: 6px 10px; border-radius: 18px; }
   & #rustube-panel[aria-pressed='true'] { color: #fff; background: rgba(255, 255, 255, .16); }
   & ytmusic-search-box.ytmusic-search-box, & ytmusic-search-box {
     width: 100% !important; max-width: none !important; --ytmusic-search-box-height: 38px;
@@ -84,6 +84,11 @@ html.rustube-floating {
     & ytmusic-nav-bar { gap: 8px; }
   }
   @media (max-width: 615px) { & ytmusic-nav-bar #guide-button.ytmusic-nav-bar { margin-left: 10px; } }
+  /* The search gives way before the account's button gets under the window's. */
+  @media (max-width: 520px) {
+    & ytmusic-nav-bar { grid-template-columns: max-content minmax(44px, 1fr) max-content; gap: 4px; }
+    & #rustube-panel { margin-right: 4px; }
+  }
 
   /* The menu. */
   & ytmusic-app #mini-guide.ytmusic-app, & ytmusic-app #guide-wrapper.ytmusic-app {
@@ -137,20 +142,28 @@ html.rustube-floating {
      What one rarely needs appears under the mouse. */
   & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
     --w: min(calc(100vw - var(--rb-menu) - var(--rb-edge) - 40px), clamp(860px, 61vw, 1180px));
-    --middle: clamp(298px, calc(var(--w) * .36), 380px); --side: calc((var(--w) - 28px - var(--middle)) / 2);
-    left: calc(var(--rb-menu) + (100vw - var(--rb-menu) - var(--rb-edge) - var(--w)) / 2); bottom: 22px; width: var(--w); height: 76px;
+    --keys: 228px; --middle: clamp(300px, calc(var(--w) * .36), 380px);
+    --gap: calc((var(--middle) - var(--keys)) / 2); --side: calc((var(--w) - 28px - var(--keys)) / 2 - var(--gap));
+    --left: calc(var(--rb-menu) + (100vw - var(--rb-menu) - var(--rb-edge) - var(--w)) / 2);
+    /* Onto the monitor's own pixels. Between two of them the icons' edges would be
+       soft; for the same reason most sizes here are even. */
+    @supports (width: round(1px, 1px)) {
+      --dot: calc(1px / var(--rustube-dots, 1));
+      --gap: round(calc((var(--middle) - var(--keys)) / 2), var(--dot)); --side: round(down, calc((var(--w) - 28px - var(--keys)) / 2 - var(--gap)), var(--dot));
+      --left: round(calc(var(--rb-menu) + (100vw - var(--rb-menu) - var(--rb-edge) - var(--w)) / 2), var(--dot));
+    }
+    left: var(--left); bottom: 22px; width: var(--w); height: 76px;
     box-sizing: border-box; padding: 0 14px 0 12px; display: grid; align-content: center; align-items: center;
-    grid-template-rows: 42px 14px; grid-template-columns: var(--side) minmax(0, 1fr) 36px auto 36px minmax(0, 1fr) minmax(0, calc(var(--side) - 160px)) repeat(4, 40px);
+    grid-template-rows: 44px 12px; grid-template-columns: var(--side) var(--gap) 36px 156px 36px var(--gap) calc(var(--side) - 160px) repeat(4, 40px);
     grid-template-areas: "info captions shuffle keys repeat . time volume lyrics mini up" "info line line line line line time volume lyrics mini up";
     background: var(--rb-raised) !important; border-radius: 24px; box-shadow: 0 16px 44px rgba(0, 0, 0, .5); color: #fff;
 
     & :is(.left-controls, .right-controls, .right-controls-buttons).ytmusic-player-bar { display: contents; }
-    & yt-icon-button.ytmusic-player-bar.ytmusic-player-bar { width: 36px; height: 36px; margin: 0; padding: 0; color: #fff; --yt-icon-button-icon-width: 22px; --yt-icon-button-icon-height: 22px; }
-    & .rustube-button { width: 36px; height: 36px; margin: 0; padding: 7px; justify-self: center; }
-    & .rustube-button svg { width: 22px; height: 22px; }
+    & yt-icon-button.ytmusic-player-bar.ytmusic-player-bar { width: 36px; height: 36px; margin: 0; padding: 0; color: #fff; --yt-icon-button-icon-width: 24px; --yt-icon-button-icon-height: 24px; }
+    & .rustube-button { width: 36px; height: 36px; margin: 0; padding: 6px; justify-self: center; }
 
     & .left-controls-buttons.ytmusic-player-bar { grid-area: keys; padding: 0 6px; gap: 8px; }
-    & #play-pause-button.ytmusic-player-bar.ytmusic-player-bar { width: 54px; height: 40px; border-radius: 20px; background: var(--rustube-accent); color: #000; --yt-icon-button-icon-width: 30px; --yt-icon-button-icon-height: 30px; transition: scale .2s cubic-bezier(.3, 1.6, .5, 1); }
+    & #play-pause-button.ytmusic-player-bar.ytmusic-player-bar { width: 56px; height: 40px; border-radius: 20px; background: var(--rustube-accent); color: #000; --yt-icon-button-icon-width: 32px; --yt-icon-button-icon-height: 32px; transition: scale .2s cubic-bezier(.3, 1.6, .5, 1); }
     & #play-pause-button.ytmusic-player-bar.ytmusic-player-bar:hover { border-radius: 20px; background: color-mix(in srgb, var(--rustube-accent), #fff 18%); }
     & #play-pause-button.ytmusic-player-bar:active { scale: .92; }
     & #play-pause-button yt-interaction { display: none; }
@@ -207,12 +220,12 @@ html.rustube-floating {
   & ytmusic-network-status-banner[current-state='OFFLINE'] ~ ytmusic-player-bar.ytmusic-app { bottom: 40px !important; }
   /* No room for everything: the rarer things go first. */
   @media (max-width: 1000px) {
-    & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app { grid-template-columns: var(--side) minmax(0, 1fr) 36px auto 36px minmax(0, 1fr) minmax(0, calc(var(--side) - 108px)) 36px 36px 0 36px; }
+    & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app { grid-template-columns: var(--side) var(--gap) 36px 156px 36px var(--gap) calc(var(--side) - 108px) 36px 36px 0 36px; }
     & #rustube-mini-button { display: none; }
   }
   @media (max-width: 860px) {
     & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
-      --middle: 200px; grid-template-columns: var(--side) minmax(0, 1fr) 0 auto 0 minmax(0, 1fr) minmax(0, calc(var(--side) - 108px)) 36px 36px 0 36px;
+      --keys: 136px; --middle: 200px; grid-template-columns: var(--side) var(--gap) 0 136px 0 var(--gap) calc(var(--side) - 108px) 36px 36px 0 36px;
       & :is(.time-info, .shuffle, .repeat, .captions, .volume-slider).ytmusic-player-bar { display: none; }
       & .left-controls-buttons.ytmusic-player-bar { padding: 0; gap: 4px; }
     }
@@ -221,6 +234,7 @@ html.rustube-floating {
     & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
       grid-template-columns: minmax(0, 1fr) 0 0 auto 0 0 0 0 36px 0 36px;
       & .volume.ytmusic-player-bar { display: none; }
+      & .left-controls-buttons.ytmusic-player-bar { gap: 2px; }
       & .content-info-wrapper.ytmusic-player-bar { margin-left: 8px; }
       & .middle-controls-buttons.ytmusic-player-bar { display: none; }
       &:is(:hover, :has(:focus-visible)) .content-info-wrapper.ytmusic-player-bar { margin-right: 0; }
@@ -294,6 +308,22 @@ window.addEventListener('mousemove', (event) => {
   hoverTime.textContent = clock(part * length);
   hoverTime.style.left = `${track.left + part * track.width - line.closest('ytmusic-player-bar').getBoundingClientRect().left}px`;
 }, { passive: true });
+
+// YouTube loads the small cover for a bar of its own size, 60 pixels wide. This
+// one is larger, and on a good screen it would look stretched.
+let coverWatched = null;
+const sharpenCover = () => {
+  const cover = document.querySelector('ytmusic-player-bar img.image');
+  if (!cover || cover === coverWatched) return;
+  coverWatched = cover;
+  const better = () => {
+    const { src } = cover, large = src.replace(/=w\d+-h\d+/, '=w208-h208').replace(/=s\d+(?=-|$)/, '=s208');
+    if (large !== src) cover.srcset = `${large} 1x`;
+    else cover.removeAttribute('srcset');
+  };
+  new MutationObserver(better).observe(cover, { attributeFilter: ['src'] });
+  better();
+};
 
 // The picture's typeface, sent by the app the first time the look is used.
 const useFont = (files) => {

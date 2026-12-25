@@ -27,8 +27,7 @@ impl App {
     pub(super) fn on_ask(&mut self, ask: Ask) -> bool {
         match ask {
             Ask::Ready => {
-                self.told_panel = Value::Null;
-                self.reveal_panel();
+                self.on_panel_ready();
                 return false;
             }
             Ask::Close => {
@@ -133,9 +132,6 @@ impl App {
             "shortcuts": self.settings.global_shortcuts,
             "start": platform::starts_with_system(),
         });
-        // Without the player's page there is no button of its own to close the panel.
-        status["signin"] = self.foreign_host.is_some().into();
-
         status["phone"]["error"] = json!(self.remote_error);
         if let Some(remote) = &self.remote {
             // The name comes first, because it stays right when the number changes.

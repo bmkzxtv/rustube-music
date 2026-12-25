@@ -5,15 +5,15 @@
 // dragging the window by its empty parts.
 
 const topButton = (id, icon, label, action) => {
-  const button = make('button', { id, type: 'button', title: label, className: 'rustube-button' }, svg(icon));
+  const button = make('button', { id, type: 'button', title: label, className: 'rustube-button' }, drawn(icon));
   button.setAttribute('aria-label', label);
   button.addEventListener('click', (event) => {
     event.stopPropagation();
-    action();
+    action(event);
   });
   return button;
 };
-const panelButton = topButton('rustube-panel', icons.menu, 'Rustube Music controls', () => post({ type: 'panel' }));
+const panelButton = topButton('rustube-panel', icons.menu, 'Rustube Music controls', (event) => post({ type: 'panel', keys: event.detail === 0 }));
 const lyricsButton = topButton('rustube-lyrics-button', icons.lyrics, 'Lyrics (Ctrl+L)', () => toggleLyrics());
 const miniButton = topButton('rustube-mini-button', icons.mini, 'Mini player (Ctrl+M)', () => post({ type: 'mini' }));
 
@@ -37,7 +37,7 @@ const windowButtons = (() => {
     button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
     .close:hover { background: #c42b1c; }
     .close:active { background: #b3271a; }
-    svg { width: 10px; height: 10px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1; }
+    svg { overflow: visible; fill: none; stroke: currentColor; }
   `)];
   const button = (name, label, act) => {
     const b = make('button', { type: 'button', className: name, title: label, tabIndex: -1 });
@@ -46,18 +46,42 @@ const windowButtons = (() => {
     root.append(b);
     return b;
   };
-  button('minimize', 'Minimise', 'minimize').append(svg('M0 5.5H10', '0 0 10 10'));
+  const less = button('minimize', 'Minimise', 'minimize');
   const size = button('maximize', '', 'maximize');
-  button('close', 'Close', 'close').append(svg('M0 0L10 10M10 0L0 10', '0 0 10 10'));
+  const away = button('close', 'Close', 'close');
+  // Drawn in the monitor's own pixels, or their thin lines would be grey and soft.
+  const sign = (scale, draw) => {
+    const all = Math.round(10 * scale), line = Math.max(1, Math.round(scale)), half = line / 2;
+    const root = svg(draw(all, half, Math.round(2 * scale)), `0 0 ${all} ${all}`);
+    Object.assign(root.style, { width: `${all / scale}px`, height: `${all / scale}px`, strokeWidth: String(line) });
+    return root;
+  };
+  // The middle of a button can lie between two pixels, so the signs are moved onto them.
+  const settle = () => {
+    for (const { firstElementChild: root } of [less, size, away]) {
+      if (!root) continue;
+      Object.assign(root.style, { position: 'relative', left: '0', top: '0' });
+      const { left, top } = root.getBoundingClientRect(), ratio = devicePixelRatio;
+      const off = (at) => `${(Math.round(at * ratio) - at * ratio) / (frame.scale || 1)}px`;
+      Object.assign(root.style, { left: off(left), top: off(top) });
+    }
+  };
   return {
     host,
     draw() {
       const label = frame.maximized ? 'Restore' : 'Maximise';
       size.title = label;
       size.setAttribute('aria-label', label);
-      size.replaceChildren(svg(frame.maximized ? 'M.5 2.5H7.5V9.5H.5ZM2.5 2.5V.5H9.5V7.5H7.5' : 'M.5 .5H9.5V9.5H.5Z', '0 0 10 10'));
+      const scale = frame.scale || 1;
+      less.replaceChildren(sign(scale, (all, half) => `M0 ${Math.floor(all / 2) + (half % 1)}H${all}`));
+      size.replaceChildren(sign(scale, frame.maximized
+        ? (all, half, gap) => `M${half} ${gap + half}H${all - gap - half}V${all - half}H${half}ZM${gap + half} ${gap}V${half}H${all - half}V${all - gap - half}H${all - gap}`
+        : (all, half) => `M${half} ${half}H${all - half}V${all - half}H${half}Z`));
+      away.replaceChildren(sign(scale, (all, half) => `M${half} ${half}L${all - half} ${all - half}M${all - half} ${half}L${half} ${all - half}`));
       host.classList.toggle('shown', Boolean(frame.frameless && frame.buttons));
+      settle();
     },
+    settle,
   };
 })();
 
@@ -94,7 +118,13 @@ const keepSize = () => {
   document.documentElement.style.setProperty('--rustube-zoom', String((frame.scale || 1) / devicePixelRatio));
   document.documentElement.style.setProperty('--rustube-dots', String(devicePixelRatio));
 };
-window.addEventListener('resize', keepSize);
+let lastRatio = devicePixelRatio;
+window.addEventListener('resize', () => {
+  keepSize();
+  if (lastRatio === devicePixelRatio) return;
+  lastRatio = devicePixelRatio;
+  windowButtons.settle();
+});
 
 const applyFrame = (data) => {
   frame = data;
@@ -139,6 +169,7 @@ const placeButtons = () => {
     }
   }
   if (floating) setMenu();
+  if (floating) sharpenCover();
   placePlaylists(floating);
 };
 

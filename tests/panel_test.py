@@ -33,7 +33,7 @@ def state(**change):
         'phone': {'on': True, 'qr': QR, 'size': 29, 'link': 'http://rustube.local/#k', 'seen': True, 'hosts': HOSTS},
         'discord': {'on': False, 'id': '', 'short': 'Off', 'text': '', 'kind': '', 'built_in': False},
         'look': {'look': 'black', 'blur': 'full'},
-        'updates': {'version': '0.9.0', 'on': True, 'text': 'You have the newest version.', 'kind': 'good', 'ready': False, 'busy': False, 'missing': []},
+        'updates': {'version': '0.9.1', 'on': True, 'text': 'You have the newest version.', 'kind': 'good', 'ready': False, 'busy': False, 'missing': []},
         'signin': False,
     }
     for part, values in change.items():
@@ -82,6 +82,8 @@ def main():
             if OUT:
                 page.screenshot(path=OUT / f'panel-{name}.png')
 
+        page.click('#discord-tile'), page.evaluate("document.querySelector('[data-look=black]').click(); 0")
+        check('a click before the app has said anything does nothing', errors == [] and sent('look') == [])
         look(frame()), show()
         shot('controls')
         page.click('#sleep-tile')
@@ -119,6 +121,10 @@ def main():
         check('with one built in, one tap is enough', sent('discord')[-1] == {'on': True, 'id': ''} and page.text_content('#title') == 'Controls')
         show(discord={'built_in': True, 'on': True, 'short': 'Connected', 'kind': 'good', 'text': 'Connected.'})
         check('and the tile says how it goes', note('#discord-tile') == 'Connected' and page.get_attribute('#discord-tile', 'aria-pressed') == 'true')
+        show(discord={'on': True, 'id': '123456789012345678', 'short': 'Connected', 'kind': 'good', 'text': 'Connected.'})
+        page.click('#controls [data-go=discord]')
+        check('a working ID can still be changed', page.text_content('#title') == 'Discord' and page.input_value('#discord-id') == '123456789012345678')
+        page.click('#back')
         show(discord={'built_in': True, 'on': True, 'short': 'Refused', 'kind': 'bad', 'text': 'Discord refused the ID: no'})
         page.click('#discord-tile')
         check('a problem opens its page', page.text_content('#discord-status') == 'Discord refused the ID: no' and page.is_hidden('#discord-help'))
@@ -203,7 +209,7 @@ def main():
         check('missing parts are named', page.text_content('#missing-parts li') == 'The queue on your phone')
         check('the front mentions an update', note('#updates-tile') == 'Ready to install')
         go('about')
-        check('the version is on the about page', page.text_content('#about-version') == '0.9.0')
+        check('the version is on the about page', page.text_content('#about-version') == '0.9.1')
         check('and who made it', page.locator('.people li span:first-child').all_text_contents() == ['Faisal Al-Mutairi', 'Claude', 'Gemini'])
         page.click('#author-site')
         check('the profile opens in the browser', sent('open-author-site') == [{}])
@@ -223,6 +229,14 @@ def main():
         check('the upper edge resizes it', sent('window')[-1] == {'act': 'size-top'})
         look(frame(maximized=True))
         check('not when it is maximised', page.is_hidden('#edge') and page.get_attribute('#maximize', 'title') == 'Restore')
+        check('it needs no way out of its own beside the player', page.is_hidden('#close'))
+        look(frame(covers=True))
+        overlap = page.evaluate("(() => { const at = (s) => document.querySelector(s).getBoundingClientRect(); return at('#title').right > at('#close').left || at('#close').right > at('#window').left; })()")
+        check('over the player it has one, and it is no second X', page.is_visible('#close') and not overlap and page.get_attribute('#close path', 'd').count('l6 6-6 6') == 2)
+        shot('covers')
+        page.click('#close')
+        check('which closes only the panel', sent('close') == [{}] and sent('window')[-1] != {'act': 'close'})
+        page.evaluate('sent.splice(sent.findIndex((m) => m.type === "close"), 1); 0')
         look(frame(frameless=False))
         count = len(sent('window'))
         page.mouse.dblclick(120, 32)

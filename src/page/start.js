@@ -47,6 +47,13 @@ Object.defineProperty(window, '__rustube', {
   },
 });
 
+// Typing, YouTube's menus and its dialogs have the first right to the Escape key.
+const escapeIsNeeded = (event) => {
+  const at = event.composedPath()[0];
+  return /^(input|textarea)$/i.test(at.localName) || at.isContentEditable
+    || [...document.querySelectorAll('ytmusic-popup-container :is(tp-yt-iron-dropdown, tp-yt-paper-dialog)')].some((e) => e.offsetWidth);
+};
+
 window.addEventListener('keydown', (event) => {
   if (event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyM') {
     event.preventDefault();
@@ -60,6 +67,8 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (mini) post({ type: 'mini' });
     else toggleLyrics(false);
+  } else if (event.code === 'Escape' && frame.panel && !escapeIsNeeded(event)) {
+    post({ type: 'panel' });
   }
 }, true);
 

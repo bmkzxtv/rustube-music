@@ -207,6 +207,18 @@ with sync_playwright() as p:
     check('nothing moves for people who want less motion',moving==0 and see()[2] is True,(moving,see())); pg.tap('#player-close'); pg.wait_for_timeout(50); check('and it still closes',pg.is_hidden('#player')); pg.emulate_media(reduced_motion='no-preference')
     pg.tap('[data-root=home]'); pg.wait_for_timeout(500); pg.tap('#mini-open'); pg.wait_for_timeout(500)
 
+    # The browser's own gesture has already moved the page, the player with it.
+    pg.tap('#player-menu'); pg.wait_for_timeout(300); pg.locator('#sheet').get_by_text('Find ').tap(); pg.wait_for_timeout(700); left=pg.is_hidden('#player')
+    pg.tap('#mini-open'); pg.wait_for_timeout(600); slid="document.getAnimations().filter((a) => a.constructor.name === 'Animation' && a.playState === 'running').map((a) => a.effect.target.id || a.effect.target.className)"
+    moving=pg.evaluate("new Promise((done) => { const own = Object.getOwnPropertyDescriptor(PopStateEvent.prototype, 'hasUAVisualTransition'); Object.defineProperty(PopStateEvent.prototype, 'hasUAVisualTransition', { configurable: true, get: () => true }); addEventListener('popstate', () => setTimeout(() => { Object.defineProperty(PopStateEvent.prototype, 'hasUAVisualTransition', own); done(%s); }), { once: true }); history.go(-2); })"%slid); pg.wait_for_timeout(300)
+    check('after a back gesture nothing is animated twice',left and moving==[] and pg.is_hidden('#player') and pg.locator(f'{here} .bar h1').text_content()=='Home',(left,moving)); pg.tap('#mini-open'); pg.wait_for_timeout(500)
+
+    # Songs without a cover, shown before the PC has them.
+    small=lambda: pg.evaluate("(() => { const e = document.querySelector('#mini-art'); return [e.hidden, (e.getAttribute('src') || '').split('/').pop()]; })()")
+    pg.evaluate("(() => { player = { ...player, title: 'x' }; goAhead({ index: 1, title: 'No cover', artist: '', art: '', length: '3:00' }, 'next'); })()"); none=small()
+    pg.evaluate("goAhead({ index: 2, title: 'With cover', artist: '', art: 'https://lh3.googleusercontent.com/7.svg', length: '3:00' }, 'next')"); some=small()
+    check('a song without a cover shows no empty picture, and the next one has its own',none[0] is True and some[0] is False and some[1].startswith('7.svg'),(none,some)); pg.wait_for_timeout(4200)
+
     # Holding a card opens its menu, unless the finger moves. An iPhone gives no movementX.
     pg.go_back(); pg.wait_for_timeout(300); go=pg.locator('.view:not([hidden]):not([inert]) .card').nth(0); go.scroll_into_view_if_needed(); pg.wait_for_timeout(200); b1=go.bounding_box(); x,y=b1['x']+30,b1['y']+30
     pg.evaluate("for (const k of ['movementX', 'movementY']) Object.defineProperty(MouseEvent.prototype, k, { get: () => undefined }); 0")

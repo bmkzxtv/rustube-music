@@ -76,6 +76,13 @@ const svg = (d, box = '0 0 24 24') => {
   root.append(path);
   return root;
 };
+// The same as lines with round ends, like YouTube's own icons. Lines are two units
+// wide and begin at even places, so that they are sharp at 100, 150 and 200%.
+const drawn = (d) => {
+  const root = svg(d);
+  for (const [name, value] of Object.entries({ fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) root.firstChild.setAttribute(name, value);
+  return root;
+};
 const make = (tag, properties = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), properties);
   element.append(...children);
@@ -132,14 +139,14 @@ const blend = async (box, layer, picture, ms) => {
   for (const other of old) other.remove();
 };
 const icons = {
-  menu: 'M4 6h9v2H4zM17 6h3v2h-3zM13.5 4H16v6h-2.5zM4 16h3v2H4zM11 16h9v2h-9zM7.5 14H10v6H7.5zM4 11h16v2H4z',
+  menu: 'M3 7h9M18 7h3M3 17h3M12 17h9M18 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   play: 'M7 4.5v15L20 12z',
   pause: 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z',
   next: 'M5 5v14l10.5-7zM17 5h2.5v14H17z',
   previous: 'M19 5v14L8.5 12zM4.5 5H7v14H4.5z',
-  lyrics: 'M4 5h16v2H4zM4 10h10v2H4zM4 15h7v2H4zM17 10.2v6.1a2.3 2.3 0 1 0 1.6 2.2v-5.7H21v-2.6z',
+  lyrics: 'M3 5h18M3 11h9M3 17h6M18 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM18 17.5V10l3 1.5',
   close: 'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6L17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z',
   like: 'M2.5 10H6v11H2.5zM21.5 11.2c0-1.2-.95-2.2-2.15-2.2h-5.1l.95-4.1c.25-1.2-.5-2.4-1.75-2.4L8 9.2V21h9.3c.9 0 1.7-.6 2-1.45l2.05-6.6c.1-.3.15-1.4.15-1.75z',
-  mini: 'M3 5h18v14H3zM5 7v10h14V7zM12 11.5h5.5v4H12z',
+  mini: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM13 13h4v2h-4z',
   expand: 'M14 4h6v6h-2V7.4l-4.3 4.3-1.4-1.4L16.6 6H14zM10 20H4v-6h2v2.6l4.3-4.3 1.4 1.4L7.4 18H10z',
 };

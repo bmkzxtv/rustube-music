@@ -35,6 +35,11 @@ pub fn places((width, height): (i32, i32), scale: f64, panel: bool) -> (Place, P
     (player, panel_place)
 }
 
+/// Whether the panel lies on a part of the player, because both do not fit.
+pub fn covers(player: Place, panel: Place) -> bool {
+    player.x + player.width > panel.x
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,6 +65,12 @@ mod tests {
     fn a_small_window_keeps_the_player_usable() {
         let (player, panel) = places((600, 500), 1.0, true);
         assert_eq!((player.width, panel.x), (420, 224));
+        assert!(covers(player, panel));
+        // From this width on both fit.
+        for (width, covered) in [(1193, true), (1194, false), (1770, false)] {
+            let (player, panel) = places((width, 900), 1.5, true);
+            assert_eq!(covers(player, panel), covered, "{width}");
+        }
         // Even smaller than the window can be made.
         for window in [(1, 1), (10, 300), (300, 10)] {
             let (player, panel) = places(window, 1.0, true);

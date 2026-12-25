@@ -250,7 +250,7 @@ def main():
               and page.evaluate("document.getElementById('volume-slider').value") == "0")
 
         page.click("#rustube-panel")
-        check("the panel button sits in the top bar and works", sent(page, "panel", 100) == [{}]
+        check("the panel button sits in the top bar and works", sent(page, "panel", 100) == [{"keys": False}]
               and page.evaluate("document.querySelector('.right-content').firstElementChild.id") == "rustube-lyrics-button")
         page.evaluate("document.querySelector('#rustube-panel').remove()")
         page.wait_for_timeout(1800)

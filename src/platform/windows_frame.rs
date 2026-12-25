@@ -10,10 +10,14 @@ use crate::layout::{self, Place};
 use std::{
     cell::{Cell, RefCell},
     ffi::c_void,
+    rc::Rc,
 };
 use tao::{platform::windows::WindowExtWindows, window::Window};
-use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2Controller, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
+use webview2_com::{
+    FocusChangedEventHandler,
+    Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Controller, COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC,
+    },
 };
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
@@ -48,6 +52,8 @@ struct State {
     held: Cell<bool>,
     /// Whether the panel takes its place beside the player.
     docked: Cell<bool>,
+    /// Whether the keyboard was last in the panel and not in the player.
+    in_panel: Rc<Cell<bool>>,
 }
 
 pub struct Frame {
@@ -64,7 +70,9 @@ impl Frame {
             panel: RefCell::new(None),
             held: Cell::new(false),
             docked: Cell::new(false),
+            in_panel: Rc::default(),
         });
+        note_focus(&state.player, &state.in_panel, false);
         unsafe {
             let data = &raw const *state as usize;
             let _ = SetWindowSubclass(hwnd, Some(listen), SUBCLASS_ID, data);
@@ -94,8 +102,13 @@ impl Frame {
     }
 
     pub fn set_panel(&self, panel: Option<&WebView>) {
-        *self.state.panel.borrow_mut() = panel.map(|p| p.controller());
-        if panel.is_some() {
+        let panel = panel.map(|p| p.controller());
+        if let Some(panel) = &panel {
+            note_focus(panel, &self.state.in_panel, true);
+        }
+        let is_there = panel.is_some();
+        *self.state.panel.borrow_mut() = panel;
+        if is_there {
             arrange(self.hwnd, &self.state);
         }
     }
@@ -149,6 +162,19 @@ impl Drop for Frame {
         unsafe {
             let _ = RemoveWindowSubclass(self.hwnd, Some(listen), SUBCLASS_ID);
         }
+    }
+}
+
+/// Remembers that this page has the keyboard whenever it gets it.
+fn note_focus(controller: &ICoreWebView2Controller, in_panel: &Rc<Cell<bool>>, panel: bool) {
+    let in_panel = in_panel.clone();
+    let handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
+        in_panel.set(panel);
+        Ok(())
+    }));
+    let mut token = 0;
+    unsafe {
+        let _ = controller.add_GotFocus(&handler, &mut token);
     }
 }
 
@@ -286,11 +312,15 @@ unsafe extern "system" fn listen(
             arrange(hwnd, state);
             answer
         }
+        // Back from another window: the keyboard returns to where it was.
         WM_SETFOCUS => {
+            let in_panel = state.docked.get() && state.in_panel.get();
+            let panel = state.panel.borrow().clone().filter(|_| in_panel);
             let answer = next();
             unsafe {
-                let _ = state
-                    .player
+                let _ = panel
+                    .as_ref()
+                    .unwrap_or(&state.player)
                     .MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
             }
             answer
