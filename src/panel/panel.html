@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rustube Music settings</title>
+<style>
+  :root { --accent: #ff9a62; --line: rgba(255, 255, 255, .09); --card: rgba(255, 255, 255, .045); --dim: #b4b4b4; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { display: grid; grid-template-columns: 190px minmax(0, 1fr); background: #202020; color: #fff; font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+  nav { padding: 14px 8px; }
+  nav button { position: relative; display: block; width: 100%; padding: 9px 14px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: left; cursor: default; }
+  nav button:hover { background: rgba(255, 255, 255, .055); }
+  nav button[aria-current] { background: rgba(255, 255, 255, .08); }
+  nav button[aria-current]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--accent); }
+  main { overflow-y: auto; padding: 18px 28px 28px 20px; scrollbar-width: thin; scrollbar-color: #6b6b6b transparent; }
+  section { display: none; }
+  section.open { display: block; }
+  h1 { margin-bottom: 4px; font: 600 26px/1.3 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  .lead { max-width: 60ch; margin-bottom: 18px; color: var(--dim); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 56px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  .row > div { min-width: 0; }
+  .note { color: var(--dim); font-size: 13px; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  .plain { white-space: nowrap; padding: 6px 14px; border: 1px solid var(--line); border-radius: 5px; background: rgba(255, 255, 255, .07); color: inherit; font: inherit; }
+  .plain:hover { background: rgba(255, 255, 255, .1); }
+  .plain:disabled { opacity: .4; }
+  .main { border-color: transparent; background: var(--accent); color: #1f1009; }
+  .main:hover { background: #ffab7c; }
+  .switch { appearance: none; position: relative; flex: none; width: 40px; height: 20px; border: 1px solid #9a9a9a; border-radius: 10px; background: transparent; transition: background .12s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #d0d0d0; transition: transform .12s; }
+  .switch:checked { border-color: var(--accent); background: var(--accent); }
+  .switch:checked::after { background: #1f1009; transform: translateX(20px); }
+  .text { width: 100%; padding: 7px 11px; border: 1px solid var(--line); border-bottom-color: #9a9a9a; border-radius: 5px; background: rgba(255, 255, 255, .06); color: inherit; font: inherit; user-select: text; }
+  .text:focus { outline: none; border-bottom: 2px solid var(--accent); padding-bottom: 6px; background: #1b1b1b; }
+  .field { display: flex; gap: 8px; margin: 6px 0 14px; }
+  .status { min-height: 21px; }
+  .bad { color: #ffb0a3; }
+  .good { color: #a5e0a5; }
+  ol, ul { max-width: 62ch; margin: 0 0 16px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  a { color: var(--accent); }
+
+  /* The curve is what you hear; the sliders under it line up with its points. */
+  .sound { padding: 14px 14px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  .sound.off { opacity: .5; }
+  #curve { display: block; width: 100%; height: 110px; overflow: visible; }
+  #curve .zero { stroke: rgba(255, 255, 255, .22); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+  #curve .line { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  #curve .under { fill: var(--accent); opacity: .16; }
+  .bands { display: grid; grid-template-columns: repeat(10, 1fr); }
+  .band { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .band output { height: 18px; }
+  .band label { color: var(--dim); }
+  .band input { writing-mode: vertical-lr; direction: rtl; width: 24px; height: 150px; accent-color: var(--accent); }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .preset { display: flex; }
+  .preset button + button { margin-left: -1px; padding: 6px 9px; border-radius: 0 5px 5px 0; color: var(--dim); }
+  .preset button:first-child:not(:last-child) { border-radius: 5px 0 0 5px; }
+  .preset [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  #keep { max-width: 380px; }
+  select.text { width: auto; max-width: 100%; }
+  select.text option { background: #2b2b2b; }
+
+  .pair { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
+  #qr { width: 216px; height: 216px; border-radius: 8px; background: #fff; }
+  .app { display: flex; align-items: center; gap: 18px; margin: 14px 0 26px; }
+  #logo { flex: none; width: 72px; height: 72px; }
+  h2 { font: 600 20px/1.3 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  h3 { margin-bottom: 8px; font-size: 14px; }
+  .people { max-width: none; margin-bottom: 20px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); list-style: none; }
+  .people li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; margin: 0; padding: 12px 16px; }
+  .people li + li { border-top: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<nav>
+  <button data-page="equaliser">Equaliser</button>
+  <button data-page="phone">Phone</button>
+  <button data-page="discord">Discord</button>
+  <button data-page="updates">Updates</button>
+  <button data-page="about">About</button>
+</nav>
+<main>
+  <section id="equaliser">
+    <h1>Equaliser</h1>
+    <p class="lead">Shapes the sound of everything Rustube Music plays. Changes are heard straight away.</p>
+    <label class="row"><span>Use the equaliser</span><input id="eq-on" class="switch" type="checkbox"></label>
+    <div class="sound" id="sound">
+      <svg id="curve" viewBox="0 0 1000 110" preserveAspectRatio="none" aria-hidden="true">
+        <line class="zero" x1="0" x2="1000" y1="55" y2="55"/><path class="under"/><path class="line"/>
+      </svg>
+      <div class="bands" id="bands"></div>
+    </div>
+    <div class="presets" id="presets"></div>
+    <form class="field" id="keep" hidden><input class="text" id="keep-name" maxlength="24" autocomplete="off" placeholder="Name for these settings" aria-label="Name for these settings"><button class="plain">Save preset</button></form>
+    <p class="status bad" id="eq-status"></p>
+  </section>
+
+  <section id="phone">
+    <h1>Phone</h1>
+    <p class="lead">YouTube Music on your phone, playing on this PC. It opens as a web page, so there is nothing to install.</p>
+    <label class="row"><div>Phone control<div class="note">Works while your phone and this PC are on the same Wi-Fi or network.</div></div><input id="phone-on" class="switch" type="checkbox"></label>
+    <p class="status bad" id="phone-error"></p>
+    <div class="pair" id="pair" hidden>
+      <svg id="qr" role="img" aria-label="QR code for your phone"><path fill="#000"/></svg>
+      <div>
+        <ol>
+          <li>If Windows asks whether Rustube Music may use the network, choose Allow.</li>
+          <li>Point your phone's camera at the code and open the link.</li>
+          <li>To keep it handy, add the page to your home screen from the browser's Share menu.</li>
+        </ol>
+        <p class="status good" id="phone-seen"></p>
+        <label for="host">Your phone opens</label>
+        <select class="text" id="host" style="margin: 5px 0 2px"></select>
+        <p class="note" style="margin-top: 10px">Page not opening? Choose the number address above, turn off any VPN, and allow Rustube Music under "Allow an app through Windows Firewall".</p>
+        <p class="note" style="margin: 10px 0 14px">Anyone on your network who has this code can control playback and see your Home and Library, but nothing else on your PC. A new code locks out every phone paired so far.</p>
+        <button class="plain" id="phone-copy">Copy link</button>
+        <button class="plain" id="phone-reset">Make a new code</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="discord">
+    <h1>Discord</h1>
+    <p class="lead">Shows the song you are playing on your Discord profile. It disappears when you pause.</p>
+    <label class="row"><span>Show what I'm listening to</span><input id="discord-on" class="switch" type="checkbox"></label>
+    <label for="discord-id">Application ID</label>
+    <div class="field"><input class="text" id="discord-id" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="17 to 20 digits"><button class="plain" id="discord-save">Save</button></div>
+    <p class="status" id="discord-status"></p>
+    <h2 style="margin: 18px 0 6px; font-size: 15px">Getting an ID</h2>
+    <ol>
+      <li>Open Discord's developer page and sign in. <button class="plain" id="discord-site" style="margin-left: 6px">Open the page</button></li>
+      <li>Choose New Application and give it the name friends should see after "Listening to", such as YouTube Music.</li>
+      <li>Copy the Application ID from its General Information page and save it above.</li>
+    </ol>
+  </section>
+
+  <section id="updates">
+    <h1>Updates</h1>
+    <p class="lead">This is version <span id="version"></span>. Rustube Music looks for a newer one twice a day, downloads it in the background, and installs it the next time you quit.</p>
+    <label for="source">GitHub repository with the releases</label>
+    <div class="field"><input class="text" id="source" autocomplete="off" spellcheck="false" placeholder="owner/name"><button class="plain" id="source-save">Save</button></div>
+    <p class="note" style="margin-bottom: 14px">Only use a repository you trust. Its installer will run on this PC.</p>
+    <p class="status" id="update-status"></p>
+    <div class="field"><button class="plain" id="check">Check now</button><button class="plain main" id="install" hidden>Install and restart</button></div>
+    <div id="missing" hidden>
+      <p class="bad" style="margin-bottom: 6px">YouTube Music has changed its page. Until Rustube Music is updated, these may not work:</p>
+      <ul id="missing-parts"></ul>
+    </div>
+  </section>
+
+  <section id="about">
+    <h1>About</h1>
+    <div class="app">
+      <svg id="logo" viewBox="8 8 240 240" aria-hidden="true"><defs><linearGradient id="copper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e06a2a"/><stop offset="1" stop-color="#a03010"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#copper)"/><g fill="#fff4e6"><path d="M92 67 196 46v116h-18V87l-68 14v81H92z"/><path fill-rule="evenodd" d="M78 148a34 34 0 1 0 0 68 34 34 0 0 0 0-68zm0 23a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM166 132a30 30 0 1 0 0 60 30 30 0 0 0 0-60zm0 20a10 10 0 1 1 0 20 10 10 0 0 1 0-20z"/></g></svg>
+      <div>
+        <h2>Rustube Music</h2>
+        <p class="note">Version <span id="about-version"></span></p>
+      </div>
+    </div>
+    <h3>Made by</h3>
+    <ul class="people">
+      <li><span>Faisal Al-Mutairi</span><a href="#" id="author-site">github.com/bmkzxtv</a></li>
+      <li><span>Claude</span><span class="note">Anthropic</span></li>
+      <li><span>Gemini</span><span class="note">Google</span></li>
+    </ul>
+    <p class="note">An unofficial app for YouTube Music. Not affiliated with, or endorsed by, Google or YouTube. Free under the MIT License.</p>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const post = (message) => window.ipc.postMessage(JSON.stringify(message));
+const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+let gains = BANDS.map(() => 0);
+let presets = [];
+
+const go = (page) => {
+  for (const button of document.querySelectorAll('nav button')) {
+    const open = button.dataset.page === page;
+    if (open) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+    $(button.dataset.page).classList.toggle('open', open);
+  }
+  document.querySelector('main').scrollTop = 0;
+};
+for (const button of document.querySelectorAll('nav button')) button.onclick = () => go(button.dataset.page);
+
+// Equaliser. The curve is worked out with the same filters that play the sound.
+const context = new OfflineAudioContext(1, 1, 48000);
+const filters = BANDS.map((frequency, i) => {
+  const filter = context.createBiquadFilter();
+  filter.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking';
+  filter.frequency.value = { 32: 46, 16000: 11200 }[frequency] || frequency;
+  filter.Q.value = 1.41;
+  return filter;
+});
+const STEPS = 160;
+// The first and last band sit in the middle of their columns, 1/20 from the edge.
+const points = Float32Array.from({ length: STEPS + 1 }, (_, i) => Math.min(23000, 32 * 2 ** ((i / STEPS * 10 - 0.5) * (Math.log2(16000 / 32) / 9))));
+const drawCurve = () => {
+  const total = new Float32Array(STEPS + 1);
+  const size = new Float32Array(STEPS + 1), phase = new Float32Array(STEPS + 1);
+  filters.forEach((filter, i) => {
+    filter.gain.value = gains[i];
+    filter.getFrequencyResponse(points, size, phase);
+    size.forEach((v, n) => { total[n] += 20 * Math.log10(v); });
+  });
+  const path = Array.from(total, (db, n) => `${n ? 'L' : 'M'}${(n / STEPS * 1000).toFixed(1)} ${(55 - Math.max(-15, Math.min(15, db)) * 3.5).toFixed(1)}`).join('');
+  document.querySelector('#curve .line').setAttribute('d', path);
+  document.querySelector('#curve .under').setAttribute('d', `${path}L1000 55L0 55Z`);
+};
+const sendEqualiser = () => post({ type: 'equaliser', on: $('eq-on').checked, gains });
+BANDS.forEach((frequency, i) => {
+  const name = frequency < 1000 ? `${frequency}` : `${frequency / 1000}k`;
+  const band = document.createElement('div');
+  band.className = 'band';
+  const value = document.createElement('output'), slider = document.createElement('input'), label = document.createElement('label');
+  Object.assign(slider, { type: 'range', min: -12, max: 12, step: 0.5, id: `band-${i}` });
+  label.htmlFor = slider.id;
+  label.textContent = name;
+  slider.setAttribute('aria-label', `${name} hertz`);
+  slider.oninput = () => {
+    gains[i] = Number(slider.value);
+    if (!$('eq-on').checked) $('eq-on').checked = true;
+    drawEqualiser();
+    sendEqualiser();
+  };
+  slider.ondblclick = () => { slider.value = 0; slider.oninput(); };
+  band.append(value, slider, label);
+  $('bands').append(band);
+});
+const drawEqualiser = () => {
+  gains.forEach((gain, i) => {
+    const slider = $(`band-${i}`);
+    if (Number(slider.value) !== gain) slider.value = gain;
+    slider.previousSibling.textContent = gain > 0 ? `+${gain}` : `${gain}`;
+  });
+  $('sound').classList.toggle('off', !$('eq-on').checked);
+  drawCurve();
+  drawPresets();
+};
+$('eq-on').onchange = () => { drawEqualiser(); sendEqualiser(); };
+const choose = (values) => { gains = values.slice(); $('eq-on').checked = true; drawEqualiser(); sendEqualiser(); };
+const drawPresets = () => {
+  let fits = false;
+  $('presets').replaceChildren(...presets.map(({ name, gains: values, own }) => {
+    const group = document.createElement('span'), button = document.createElement('button');
+    const now = values.every((value, i) => value === gains[i]);
+    fits = fits || now;
+    group.className = 'preset';
+    button.className = 'plain';
+    button.textContent = name;
+    button.setAttribute('aria-pressed', String(now));
+    button.onclick = () => choose(values);
+    group.append(button);
+    if (own) {
+      const remove = document.createElement('button');
+      remove.className = 'plain';
+      remove.textContent = '✕';
+      remove.title = `Delete ${name}`;
+      remove.setAttribute('aria-label', remove.title);
+      remove.onclick = () => post({ type: 'preset-delete', name });
+      group.append(remove);
+    }
+    return group;
+  }));
+  // Only something new is worth a name.
+  $('keep').hidden = fits;
+};
+$('keep').onsubmit = (event) => {
+  event.preventDefault();
+  const name = $('keep-name').value.trim();
+  if (name) post({ type: 'preset-save', name });
+  $('keep-name').value = '';
+};
+
+$('phone-on').onchange = () => post({ type: 'phone', on: $('phone-on').checked });
+$('phone-reset').onclick = () => post({ type: 'phone-reset' });
+$('host').onchange = () => post({ type: 'phone-address', ip: $('host').value });
+let link = '';
+$('phone-copy').onclick = () => {
+  // This page has no address of its own, so the newer way to copy is closed to it.
+  const text = Object.assign(document.createElement('textarea'), { value: link });
+  document.body.append(text);
+  text.select();
+  const done = document.execCommand('copy');
+  text.remove();
+  $('phone-copy').textContent = done ? 'Copied' : 'Could not copy';
+  setTimeout(() => { $('phone-copy').textContent = 'Copy link'; }, 1600);
+};
+const sendDiscord = () => post({ type: 'discord', on: $('discord-on').checked, id: $('discord-id').value.trim() });
+$('discord-on').onchange = sendDiscord;
+$('discord-save').onclick = sendDiscord;
+$('discord-site').onclick = (event) => { event.preventDefault(); post({ type: 'open-discord-site' }); };
+$('author-site').onclick = (event) => { event.preventDefault(); post({ type: 'open-author-site' }); };
+$('source-save').onclick = () => post({ type: 'update-source', name: $('source').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '') });
+$('check').onclick = () => post({ type: 'update-check' });
+$('install').onclick = () => post({ type: 'update-install' });
+for (const [input, action] of [['discord-id', 'discord-save'], ['source', 'source-save']]) {
+  $(input).onkeydown = (event) => { if (event.key === 'Enter') $(action).click(); };
+}
+
+const say = (id, text, kind = '') => { $(id).textContent = text; $(id).className = `status ${kind}`; };
+const fillField = (id, value) => { if (document.activeElement !== $(id)) $(id).value = value; };
+let first = true;
+let dragging = false;
+$('bands').addEventListener('pointerdown', () => { dragging = true; });
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { dragging = false; });
+
+// Called by the app with the current state of everything.
+const show = (s) => {
+  presets = s.equaliser.presets;
+  // A phone may have changed the sound. Never move a slider that is being held.
+  if (first || !dragging) {
+    gains = s.equaliser.gains.slice();
+    $('eq-on').checked = s.equaliser.on;
+  }
+  first = false;
+  drawEqualiser();
+  say('eq-status', s.equaliser.failed ? 'The equaliser could not connect to the player. Reload the player from the menu and try again.' : '', 'bad');
+
+  $('phone-on').checked = s.phone.on;
+  say('phone-error', s.phone.error || '', 'bad');
+  $('pair').hidden = !s.phone.qr;
+  if (s.phone.qr) {
+    const edge = 4; // the white border a camera needs
+    $('qr').setAttribute('viewBox', `${-edge} ${-edge} ${s.phone.size + edge * 2} ${s.phone.size + edge * 2}`);
+    $('qr').firstChild.setAttribute('d', s.phone.qr);
+    link = s.phone.link;
+    $('host').replaceChildren(...s.phone.hosts.map(({ id, network, address, now }) => new Option(network ? `${address} (${network})` : address, id, now, now)));
+    say('phone-seen', s.phone.seen ? 'A phone is connected.' : '', 'good');
+  }
+
+  $('discord-on').checked = s.discord.on;
+  fillField('discord-id', s.discord.id);
+  say('discord-status', s.discord.text, s.discord.kind);
+
+  $('version').textContent = $('about-version').textContent = s.updates.version;
+  fillField('source', s.updates.source);
+  say('update-status', s.updates.text, s.updates.kind);
+  $('check').disabled = !s.updates.source || s.updates.busy;
+  $('install').hidden = !s.updates.ready;
+  $('missing').hidden = !s.updates.missing.length;
+  $('missing-parts').replaceChildren(...s.updates.missing.map((part) => Object.assign(document.createElement('li'), { textContent: part })));
+};
+go('__START__');
+drawEqualiser();
+post({ type: 'ready' });
+</script>
+</body>
+</html>

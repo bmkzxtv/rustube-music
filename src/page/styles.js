@@ -1,0 +1,68 @@
+// Part of the script that runs inside the YouTube Music page. See mod.rs.
+
+const sheet = (css) => {
+  const s = new CSSStyleSheet();
+  s.replaceSync(css);
+  return s;
+};
+
+const pageStyle = sheet(`
+  /* Rows that scroll sideways have arrows or drag; the bar under them is clutter. */
+  ytmusic-chip-cloud-renderer, ytmusic-chip-cloud-renderer *,
+  ytmusic-carousel, ytmusic-carousel * { scrollbar-width: none !important; }
+  ytmusic-chip-cloud-renderer *::-webkit-scrollbar:horizontal,
+  ytmusic-carousel *::-webkit-scrollbar:horizontal { display: none !important; }
+
+  .rustube-button {
+    width: 40px; height: 40px; margin: 0 8px 0 0; padding: 8px; flex: none;
+    border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer;
+  }
+  .rustube-button:hover { background: rgba(255, 255, 255, .12); }
+  .rustube-button:focus-visible { outline: 2px solid #fff; }
+  .rustube-button[aria-pressed='true'] { color: #ff8a50; }
+  .rustube-button svg { display: block; width: 24px; height: 24px; }
+
+  /* Between the top bar and the player bar. */
+  #rustube-lyrics { position: fixed; top: 64px; right: 0; bottom: 72px; left: 0; z-index: 1000; }
+
+  html.rustube-mini, html.rustube-mini body { overflow: hidden !important; background: #101012 !important; }
+  html.rustube-mini body > * { visibility: hidden !important; }
+  html.rustube-mini ytmusic-app { content-visibility: hidden; }
+  #rustube-mini { position: fixed; top: 0; left: 0; width: __MINI_WIDTH__px; height: __MINI_HEIGHT__px; overflow: hidden; z-index: 2147483647; }
+  html:not(.rustube-mini) #rustube-mini { display: none; }
+  html.rustube-mini body > #rustube-mini { visibility: visible !important; }
+`);
+const addStyle = () => {
+  if (!document.adoptedStyleSheets.includes(pageStyle)) {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, pageStyle];
+  }
+};
+
+// The page forbids building elements from HTML text, so build them one by one.
+const svg = (d) => {
+  const ns = 'http://www.w3.org/2000/svg';
+  const root = document.createElementNS(ns, 'svg');
+  root.setAttribute('viewBox', '0 0 24 24');
+  root.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'currentColor');
+  root.append(path);
+  return root;
+};
+const make = (tag, properties = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), properties);
+  element.append(...children);
+  return element;
+};
+const icons = {
+  menu: 'M4 6h9v2H4zM17 6h3v2h-3zM13.5 4H16v6h-2.5zM4 16h3v2H4zM11 16h9v2h-9zM7.5 14H10v6H7.5zM4 11h16v2H4z',
+  play: 'M7 4.5v15L20 12z',
+  pause: 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z',
+  next: 'M5 5v14l10.5-7zM17 5h2.5v14H17z',
+  previous: 'M19 5v14L8.5 12zM4.5 5H7v14H4.5z',
+  lyrics: 'M4 5h16v2H4zM4 10h10v2H4zM4 15h7v2H4zM17 10.2v6.1a2.3 2.3 0 1 0 1.6 2.2v-5.7H21v-2.6z',
+  close: 'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6L17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z',
+  like: 'M2.5 10H6v11H2.5zM21.5 11.2c0-1.2-.95-2.2-2.15-2.2h-5.1l.95-4.1c.25-1.2-.5-2.4-1.75-2.4L8 9.2V21h9.3c.9 0 1.7-.6 2-1.45l2.05-6.6c.1-.3.15-1.4.15-1.75z',
+  expand: 'M14 4h6v6h-2V7.4l-4.3 4.3-1.4-1.4L16.6 6H14zM10 20H4v-6h2v2.6l4.3-4.3 1.4 1.4L7.4 18H10z',
+};

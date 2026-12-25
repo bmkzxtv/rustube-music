@@ -1,0 +1,144 @@
+# Rustube Music
+
+A small Windows app, written in Rust, that runs the official YouTube Music web
+player in its own window. It is the same idea as Rustify for Spotify: no
+Electron and no bundled browser, only the WebView2 engine Windows already has.
+
+Made by [Faisal Al-Mutairi](https://github.com/bmkzxtv), Claude and Gemini.
+
+Unofficial. Not affiliated with Google or YouTube.
+
+## Install it
+
+Open `Rustube-Music-Setup-<version>.exe`. It installs for your Windows account only, so
+it does not ask for administrator rights. To run it without installing, unzip the
+folder instead, keep `WebView2Loader.dll` next to `rustube-music.exe`, and open that.
+
+Neither is code-signed, so Windows SmartScreen may warn about them the first time.
+
+## What it does
+
+- Remembers your sign-in, window size and position.
+- Keeps playing from the tray when you close the window. You can turn this off.
+- **Mini player** (Ctrl+M): a small strip that stays above other windows. Drag it
+  anywhere, turn the mouse wheel over it for the volume, and like the song from it.
+  Ctrl+M, Esc or a double-click brings the full window back.
+- **Lyrics** (Ctrl+L) that follow the song, from LRCLIB. Click a line to jump to it,
+  and use Earlier and Later if a video starts sooner or later than the album version.
+  The PC and your phone remember this together, for each song.
+- **Equaliser** with ten bands, presets, and room for your own.
+- **Phone control**: scan a QR code and use YouTube Music on your phone while it plays on the PC: Home,
+  Explore, Library, search, albums, artists, playlists, the queue, lyrics and the player. Same network only.
+  The phone opens `rustube.local`, which stays right when the router gives the PC another address.
+  Tap the cover to play or pause, swipe it to change song, swipe it down to close the player.
+  The menu at its top right has the sleep timer and the equaliser presets.
+- **Discord status**: shows the song as "Listening to". Needs a free application ID.
+- **Automatic updates** from a GitHub repository you choose.
+- **Taskbar buttons**: previous, play/pause and next when you point at the icon.
+- **Sleep timer**: 15 minutes to 2 hours with a gentle fade, or the end of this song.
+- **Shortcuts in every app**, off until you turn them on in Settings:
+
+  | Keys | Action |
+  | --- | --- |
+  | Ctrl+Alt+P | Play or pause |
+  | Ctrl+Alt+Right / Left | Next / previous |
+  | Ctrl+Alt+Up / Down | Volume |
+
+- Keyboard media keys and the Windows media panel work through WebView2.
+- Slim scrollbars that stay out of the way, and real full screen for videos.
+- Starting it again brings back the open window. Starting a newer version replaces
+  the older one.
+- Opens links to other sites in your normal browser.
+- Checks that YouTube's page still has everything Rustube Music needs. If something is
+  gone, Settings, Updates says what may not work.
+
+The menu is in two places: the tray icon (right-click) and the sliders button at
+the top right of the window.
+
+## How it saves memory
+
+| Window | What happens |
+| --- | --- |
+| Open | Full speed |
+| Hidden or minimised | Drawing stops and WebView2 is asked to give memory back |
+
+The page itself keeps running, so your phone, the media keys and the tray can start
+the music at any time.
+
+## Limits
+
+- Without Premium, ads play as they do on the website. There is no ad blocker or downloader.
+- Google sometimes refuses sign-in inside embedded browsers ("This browser or app
+  may not be secure"). Rustube Music does not try to get around that check.
+- Windows 10 and 11, 64-bit.
+
+## Privacy
+
+There is no telemetry, and these are all off until you use them:
+
+- Opening lyrics sends the song's name, artist and length to lrclib.net.
+- Discord status goes to the Discord app on this PC, which shows it to others.
+- Phone control opens a small web server on your network (ports 47810 and, if it is free, 80)
+  and answers when a device on it asks who `rustube.local` is. A phone needs
+  the key in the QR code. It can control playback and see what the player shows you, such as
+  Home and your Library, but nothing else on the PC. The connection is not encrypted, so use it
+  on a network you trust.
+- Updates ask api.github.com about the repository you chose. The installer is only
+  used if its checksum matches the one GitHub lists.
+
+Sign-in happens on Google's own page, and the window title
+shows the address of any page that is not the player. Rustube Music only receives
+what is playing and your queue from the page, and the pages your phone opens. Everything is stored in
+`%LOCALAPPDATA%\Rustube Music`. Delete that folder to sign out and reset the app.
+
+Until version 0.7 the app was called Rustune. The installer replaces it and keeps your
+sign-in and settings. Phones have to scan the code once more.
+
+## Build from source
+
+On Windows, with [Rust](https://rustup.rs) and the Visual Studio C++ build tools:
+
+    cargo build --release
+
+The result is `target\release\rustube-music.exe`. This build has the loader built in, so
+it does not need the DLL. On Linux, `installer/build.sh` makes both the program and
+its installer.
+
+## Publish an update
+
+1. Raise `version` in `Cargo.toml`, for example to 0.7.1, and build the installer.
+2. On GitHub, make a release with the tag `v0.7.1` and attach
+   `Rustube-Music-Setup-0.7.1.exe`. Keep that exact name.
+
+Every copy that has your repository under Settings, Updates finds it within half a day.
+
+## Tests
+
+    cargo test                      # everything written in Rust, with a real phone connection
+    python tests/bridge_test.py     # the page script, in Chromium (needs playwright)
+    python tests/phone_test.py      # the phone page at real screen sizes
+    python tests/panel_test.py      # the settings window
+
+## Finding problems
+
+Put a file named `debug.txt` containing `on` next to `rustube-music.exe` and start the
+app again. It writes `debug.log` there with timings, memory changes and frame
+rates. It contains no song names or account details. Change `on` to `off` when done.
+
+## Code map
+
+| File | Job |
+| --- | --- |
+| `src/main.rs` | Start-up |
+| `src/app/` | Reacts to the window, menu and player, and runs the extras |
+| `src/web.rs`, `src/nav.rs` | Creates the web view and limits what pages may do |
+| `src/page/` | The script inside the page: controls, mini player, lyrics, equaliser, and the check for changes |
+| `src/bridge.rs` | Messages between the page and the app |
+| `src/panel/` | The settings window |
+| `src/remote/` | The phone's server, its name on the network, and its page (`phone.html`, `.css`, `.js`) |
+| `src/lyrics.rs`, `src/timing.rs`, `src/discord.rs`, `src/update.rs` | One extra each |
+| `src/tray.rs` | The menu |
+| `src/platform/` | WebView2, registry, taskbar, network and other Windows calls |
+| `installer/` | The Windows installer |
+
+MIT licence.

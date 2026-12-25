@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rustube Music</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17110e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rustube">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/phone.css">
+</head>
+<body>
+<div id="shell">
+  <main id="views"></main>
+  <div id="mini" hidden>
+    <button id="mini-open" aria-label="Open the player">
+      <span class="thumb"><img id="mini-art" alt="" hidden></span>
+      <span class="text"><b id="mini-title"></b><small id="mini-artist"></small></span>
+    </button>
+    <button id="mini-play" class="round" aria-label="Play or pause"></button>
+    <button id="mini-next" class="round" aria-label="Next"></button>
+    <div id="mini-line"></div>
+  </div>
+  <nav id="tabs" aria-label="Main"></nav>
+</div>
+
+<section id="player" aria-label="Player" hidden>
+  <div id="glow"></div>
+  <header>
+    <button id="player-close" class="round" aria-label="Close the player"></button>
+    <span id="where">Playing on your PC</span>
+    <button id="player-menu" class="round" aria-label="More"></button>
+  </header>
+  <div id="stage"><button id="cover" aria-label="Play or pause. Swipe to change song."><img id="art" alt="" hidden></button></div>
+  <div id="controls">
+    <div class="song">
+      <div class="text"><h1 id="title"></h1><p id="artist"></p></div>
+      <button id="dislike" class="round" aria-label="Dislike" aria-pressed="false"></button>
+      <button id="like" class="round" aria-label="Like" aria-pressed="false"></button>
+    </div>
+    <div class="seek">
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the song">
+      <div class="times"><span id="at">0:00</span><span id="length">0:00</span></div>
+    </div>
+    <div class="keys">
+      <button id="shuffle" class="round" aria-label="Shuffle the queue"></button>
+      <button id="previous" class="round" aria-label="Previous"></button>
+      <button id="play" aria-label="Play or pause"></button>
+      <button id="next" class="round" aria-label="Next"></button>
+      <button id="repeat" class="round" aria-label="Repeat"></button>
+    </div>
+    <label class="volume"><span id="quiet"></span><input id="volume" type="range" min="0" max="100" value="50" aria-label="Volume on the PC"><span id="loud"></span></label>
+  </div>
+  <div id="panel-tabs" role="tablist">
+    <button role="tab" data-panel="queue" aria-selected="false">Up next</button>
+    <button role="tab" data-panel="lyrics" aria-selected="false">Lyrics</button>
+    <button role="tab" data-panel="related" aria-selected="false">Related</button>
+  </div>
+  <div id="panel" hidden></div>
+</section>
+
+<div id="sheet" hidden><div id="sheet-box" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<div id="notice"><h2 id="notice-title">Connecting to Rustube Music…</h2><p id="notice-text"></p></div>
+<script src="/phone.js"></script>
+</body>
+</html>
