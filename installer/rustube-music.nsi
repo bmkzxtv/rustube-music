@@ -101,11 +101,11 @@ Section "Rustube Music" Main
   SectionIn RO
   !insertmacro CloseApp "RustubeMusic" "$INSTDIR\rustube-music.exe"
   SetOutPath "$INSTDIR"
-  File "${FILES}/rustube-music.exe"
-  File /nonfatal "${FILES}/WebView2Loader.dll"
-  File "${FILES}/README.md"
-  File "${FILES}/LICENSE"
-  File "${FILES}/THIRD-PARTY.txt"
+  File "${FILES}\rustube-music.exe"
+  File /nonfatal "${FILES}\WebView2Loader.dll"
+  File "${FILES}\README.md"
+  File "${FILES}\LICENSE"
+  File "${FILES}\THIRD-PARTY.txt"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Rustube Music.lnk" "$INSTDIR\rustube-music.exe"
 

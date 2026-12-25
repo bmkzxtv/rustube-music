@@ -33,7 +33,7 @@ def state(**change):
         'phone': {'on': True, 'qr': QR, 'size': 29, 'link': 'http://rustube.local/#k', 'seen': True, 'hosts': HOSTS},
         'discord': {'on': False, 'id': '', 'short': 'Off', 'text': '', 'kind': '', 'built_in': False},
         'look': {'look': 'black', 'blur': 'full'},
-        'updates': {'version': '0.9.1', 'on': True, 'text': 'You have the newest version.', 'kind': 'good', 'ready': False, 'busy': False, 'missing': []},
+        'updates': {'version': '0.9.2', 'on': True, 'text': 'You have the newest version.', 'kind': 'good', 'ready': False, 'busy': False, 'missing': []},
         'signin': False,
     }
     for part, values in change.items():
@@ -199,7 +199,7 @@ def main():
         look(frame()), show()
 
         go('updates')
-        show(updates={'missing': ['The queue on your phone'], 'ready': True, 'text': 'Version 0.9.1 is ready. It installs when you quit.'})
+        show(updates={'missing': ['The queue on your phone'], 'ready': True, 'text': 'Version 0.9.2 is ready. It installs when you quit.'})
         shot('updates')
         check('updates need no address', page.is_checked('#auto-update') and page.locator('#updates input').count() == 1 and page.is_enabled('#check'))
         page.click('#auto-update'), page.click('#check'), page.click('#install')
@@ -209,7 +209,7 @@ def main():
         check('missing parts are named', page.text_content('#missing-parts li') == 'The queue on your phone')
         check('the front mentions an update', note('#updates-tile') == 'Ready to install')
         go('about')
-        check('the version is on the about page', page.text_content('#about-version') == '0.9.1')
+        check('the version is on the about page', page.text_content('#about-version') == '0.9.2')
         check('and who made it', page.locator('.people li span:first-child').all_text_contents() == ['Faisal Al-Mutairi', 'Claude', 'Gemini'])
         page.click('#author-site')
         check('the profile opens in the browser', sent('open-author-site') == [{}])

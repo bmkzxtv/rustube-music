@@ -32,14 +32,36 @@ jobs:
           cp dist/*.exe out/
       - uses: actions/upload-artifact@v4
         with: { name: program, path: out, retention-days: 3 }
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: Pack it as ci.yml does
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $stage = Join-Path $PWD "dist\Rustube-Music"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item target\release\rustube-music.exe, README.md, LICENSE, THIRD-PARTY.txt $stage
+          choco install nsis -y --no-progress
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 "/DVERSION=$version" "/DFILES=$stage" installer\rustube-music.nsi
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: installer/Rustube-Music-Setup-*.exe, retention-days: 3 }
   run:
-    needs: build
+    needs: [build, installer]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: program, path: program }
+      - run: rm program/Rustube-Music-Setup-*.exe
+        shell: bash
+      - uses: actions/download-artifact@v4
+        with: { name: installer, path: program }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - run: pip install pillow pywin32 websocket-client psutil

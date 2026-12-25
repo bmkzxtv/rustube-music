@@ -594,6 +594,8 @@ def installed():
     check(f"{version} installs over it", subprocess.run([setup, "/S", "/RESTART"], timeout=90, env={**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=9222"}).returncode == 0)
     new = until(lambda: [p for p in running() if p.pid not in before], 15)
     check("the old one quit and the new one started", new and not [p for p in running() if p.pid in before])
+    needs = [n for n in (b"VCRUNTIME140", b"vcruntime140", b"MSVCP140") if n in INSTALLED.read_bytes()]
+    check("it needs no files that a PC may lack", needs == [], needs)
     check("Windows lists the new version", registry(UNINSTALL, "DisplayVersion") == version and SHORTCUT.exists(), registry(UNINSTALL, "DisplayVersion"))
 
     app = App.__new__(App)
