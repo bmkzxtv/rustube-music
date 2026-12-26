@@ -301,7 +301,9 @@ fn activity(player: &PlayerState, now: f64) -> Option<Value> {
     }
     if !player.art.is_empty() {
         activity["assets"] = json!({ "large_image": player.art });
-        if !player.album.is_empty() {
+        // A single has the name of its song, and nobody needs to read it twice.
+        let album = player.album.trim();
+        if !album.is_empty() && album.to_lowercase() != player.title.trim().to_lowercase() {
             activity["assets"]["large_text"] = text(&player.album).into();
         }
     }
@@ -356,6 +358,21 @@ mod tests {
             a["buttons"][0]["url"],
             "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
         );
+    }
+
+    #[test]
+    fn a_name_is_not_shown_twice() {
+        let album = |name: &str| {
+            let song = PlayerState {
+                album: name.into(),
+                ..song()
+            };
+            activity(&song, 0.0).unwrap()["assets"]["large_text"].clone()
+        };
+        assert_eq!(album("2018"), "2018");
+        assert_eq!(album("Al Masafa"), Value::Null);
+        assert_eq!(album(" al masafa "), Value::Null);
+        assert_eq!(album(""), Value::Null);
     }
 
     #[test]

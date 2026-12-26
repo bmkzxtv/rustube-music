@@ -17,6 +17,9 @@ use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
 const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(12 * 60 * 60);
+/// A release gets its installer a few minutes after it was made.
+const INSTALLER_CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
+const INSTALLER_CHECKS: u32 = 18;
 const DISCORD_SITE: &str = "https://discord.com/developers/applications";
 const AUTHOR_SITE: &str = "https://github.com/bmkzxtv";
 
@@ -69,6 +72,7 @@ impl App {
                 self.settings.blur = blur;
                 self.refresh_frame();
             }
+            Ask::MiniShape { shape } => self.settings.mini = shape,
             Ask::Equaliser { on, gains } => {
                 self.settings.equaliser.on = on;
                 self.settings.equaliser.gains = gains.map(|g| g.clamp(-12.0, 12.0));
@@ -210,6 +214,10 @@ impl App {
             update::Status::Checking => ("Looking for a newer version…".into(), ""),
             update::Status::UpToDate => ("You have the newest version.".into(), "good"),
             update::Status::Downloading(v) => (format!("Downloading version {v}…"), ""),
+            update::Status::Soon(v) => (
+                format!("Version {v} is on its way. It is not ready to download yet."),
+                "",
+            ),
             update::Status::Failed(why) if self.ready.is_some() => {
                 let (version, _) = self.ready.as_ref().expect("checked above");
                 (format!("Version {version} is ready to install. The last check for a newer one failed: {why}"), "good")
@@ -422,6 +430,17 @@ impl App {
             self.update,
             update::Status::Checking | update::Status::Downloading(_)
         )
+    }
+
+    /// Looks again soon, for three hours at most. Then something went wrong with
+    /// that release, and the usual rhythm is enough.
+    pub(super) fn wait_for_installer(&mut self) {
+        self.installer_tries += 1;
+        if self.installer_tries <= INSTALLER_CHECKS {
+            self.update_check_at = Instant::now() + INSTALLER_CHECK_EVERY;
+        } else {
+            self.installer_tries = 0;
+        }
     }
 
     pub(super) fn check_for_update(&mut self) {

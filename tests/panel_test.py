@@ -32,7 +32,7 @@ def state(**change):
         'equaliser': {'on': True, 'gains': PRESETS[1]['gains'], 'presets': PRESETS, 'failed': False, 'name': 'Bass'},
         'phone': {'on': True, 'qr': QR, 'size': 29, 'link': 'http://rustube.local/#k', 'seen': True, 'hosts': HOSTS},
         'discord': {'on': False, 'id': '', 'short': 'Off', 'text': '', 'kind': '', 'built_in': False},
-        'look': {'look': 'black', 'blur': 'full'},
+        'look': {'look': 'black', 'blur': 'full', 'mini': 'strip'},
         'updates': {'version': '0.9.2', 'on': True, 'text': 'You have the newest version.', 'kind': 'good', 'ready': False, 'busy': False, 'missing': []},
         'signin': False,
     }
@@ -194,6 +194,13 @@ def main():
         shot('appearance')
         page.get_by_role('button', name='Reduced').click()
         check('which is sent with it', sent('look')[-1] == {'look': 'floating', 'blur': 'reduced'})
+        check('the mini player is a strip', pressed('#minis') == ['Strip'] and 'beside it' in page.text_content('#mini-note'))
+        page.click('[data-mini=square]')
+        check('or a square', sent('mini-shape') == [{'shape': 'square'}])
+        show(look={'look': 'floating', 'mini': 'square'})
+        check('as the app then says', pressed('#minis') == ['Square'] and 'Only the cover' in page.text_content('#mini-note'))
+        page.evaluate("document.querySelector('main').scrollTop = 9999; 0")
+        shot('mini-shape')
         page.click('#back')
         shot('floating')
         look(frame()), show()

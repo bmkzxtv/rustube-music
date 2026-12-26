@@ -83,7 +83,7 @@ impl App {
             "beside": f64::from((size.width - player.width).max(0)) / scale,
         }));
         if self.told_page != page {
-            if floating && self.loaded && !self.font_sent {
+            if self.loaded && !self.font_sent {
                 self.font_sent = true;
                 self.send(Command::Font(font::files()));
             }

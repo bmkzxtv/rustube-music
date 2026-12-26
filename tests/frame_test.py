@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
 mod = (ROOT / "src/page/mod.rs").read_text(encoding="utf8")
 parts = [(ROOT / "src/page" / n).read_text(encoding="utf8") for n in re.findall(r'include_str!\("(\w+\.js)"\)', mod) if n != "probe.js"]
-SCRIPT = "(() => {\n'use strict';\n" + "".join(parts).replace("__MINI_WIDTH__", "380").replace("__MINI_HEIGHT__", "112") + "})();"
+SCRIPT = "(() => {\n'use strict';\n" + "".join(parts) + "})();"
 
 PAGE = """<!doctype html><title>x</title><style>
 html { --ytmusic-guide-width: 240px; --ytmusic-nav-bar-height: 64px; --ytmusic-search-width: 480px; }

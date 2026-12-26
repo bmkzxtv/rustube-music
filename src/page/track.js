@@ -130,10 +130,10 @@ document.addEventListener('timeupdate', (event) => {
     post({ type: 'stopped' });
   }
   if (mini) drawProgress();
+  if (now) drawSong();
   // Names and likes can change a little later than the song itself.
-  const now = Date.now();
-  if (!m.paused && (next || now - checked > 2000)) {
-    checked = now;
+  if (!m.paused && (next || Date.now() - checked > 2000)) {
+    checked = Date.now();
     report();
   }
 }, true);

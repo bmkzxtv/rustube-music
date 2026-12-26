@@ -30,7 +30,7 @@ const commands = {
     }, 60);
   },
   'stop-at-end': (on) => { stopAtEnd = Boolean(on); },
-  mini: (scale) => setMini(Number(scale) || 0),
+  mini: (data) => setMini(data),
   'toggle-lyrics': () => { if (!mini) toggleLyrics(); },
   lyrics: (data) => (['missing', 'offline'].includes(data.state) ? showOwnLyrics(data) : showLyrics(data)),
   timing: ({ id, seconds }) => { if (lyrics && id === videoId()) moveLyrics(seconds); },
@@ -63,10 +63,13 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (!event.repeat && !mini) toggleLyrics();
-  } else if (event.code === 'Escape' && (mini || lyrics)) {
+  } else if (event.code === 'Escape' && mini) {
     event.preventDefault();
-    if (mini) post({ type: 'mini' });
-    else toggleLyrics(false);
+    post({ type: 'mini' });
+  } else if (event.code === 'Escape' && now && !escapeIsNeeded(event)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeNow();
   } else if (event.code === 'Escape' && frame.panel && !escapeIsNeeded(event)) {
     post({ type: 'panel' });
   }

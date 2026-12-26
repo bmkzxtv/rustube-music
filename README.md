@@ -33,12 +33,16 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
   YouTube's wide menu. The blur can be off, reduced or full.
 - Remembers your sign-in, window size and position.
 - Keeps playing from the tray when you close the window. You can turn this off.
-- **Mini player** (Ctrl+M): a small strip that stays above other windows. Drag it
-  anywhere, turn the mouse wheel over it for the volume, and like the song from it.
-  Ctrl+M, Esc or a double-click brings the full window back.
+- **Now Playing**: click the cover in the player for a screen with a large cover, or the
+  video, and beside it the lyrics or the songs that follow. Esc or the arrow closes it.
+  Drag songs to change their order. YouTube's other tabs appear when the mouse is on the tabs.
 - **Lyrics** (Ctrl+L) that follow the song, from LRCLIB. Click a line to jump to it,
   and use Earlier and Later if a video starts sooner or later than the album version.
   The PC and your phone remember this together, for each song.
+- **Mini player** (Ctrl+M) that stays above other windows: a small strip, or a square that is
+  all cover and shows its buttons when the mouse is on it. Choose under Appearance. Drag it
+  anywhere, turn the mouse wheel over it for the volume, and like the song from it.
+  Ctrl+M, Esc or a double-click brings the full window back.
 - **Equaliser** with ten bands, presets, and room for your own.
 - **Phone control**: scan a QR code and use YouTube Music on your phone while it plays on the PC: Home,
   Explore, Library, search, albums, artists, playlists, the queue, lyrics and the player. Same network only.
@@ -123,9 +127,9 @@ its installer.
 
 ## Publish an update
 
-1. Raise `version` in `Cargo.toml`, for example to 0.8.1, and build the installer.
-2. On GitHub, make a release with the tag `v0.8.1` and attach
-   `Rustube-Music-Setup-0.8.1.exe`. Keep that exact name.
+1. Raise `version` in `Cargo.toml`, for example to 0.9.4.
+2. On GitHub, make a release with the tag `v0.9.4`. The installer has to be attached as
+   `Rustube-Music-Setup-0.9.4.exe`. Until it is there, copies of the app wait for it.
 
 Every copy from 0.8.0 on finds it within half a day, with nothing to type in. If you
 publish your own version, put your repository in `SOURCE` in `src/update.rs`.
@@ -138,6 +142,7 @@ publish your own version, put your repository in `SOURCE` in `src/update.rs`.
     python tests/panel_test.py      # the side panel
     python tests/frame_test.py      # the top bar as a title bar
     python tests/floating_test.py   # the Floating look at many window sizes
+    python tests/now_test.py        # the Now Playing screen in both looks
 
 ## Finding problems
 
@@ -154,6 +159,7 @@ rates. It contains no song names or account details. Change `on` to `off` when d
 | `src/web.rs`, `src/nav.rs` | Creates the web view and limits what pages may do |
 | `src/page/` | The script inside the page: controls, mini player, lyrics, equaliser, and the check for changes |
 | `src/page/floating.js`, `src/page/playlists.js` | The Floating look: style on top of YouTube's own page, and the playlists in its slim menu |
+| `src/page/now.js` | The Now Playing screen: YouTube's own player page, laid out anew |
 | `src/bridge.rs` | Messages between the page and the app |
 | `src/panel/` | The side panel, a page of its own that YouTube's page cannot reach |
 | `src/cover.rs`, `src/font.rs`, `src/layout.rs` | The cover's colours and blurred picture, the typeface, and where the two pages lie |

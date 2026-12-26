@@ -7,7 +7,7 @@ use crate::{
     font,
     layout::Place,
     platform,
-    settings::{Blur, Look, Settings},
+    settings::{Blur, Look, Mini, Settings},
     UserEvent,
 };
 use serde::Deserialize;
@@ -53,6 +53,10 @@ pub enum Ask {
     Look {
         look: Look,
         blur: Blur,
+    },
+    /// What the mini player looks like from now on.
+    MiniShape {
+        shape: Mini,
     },
     Equaliser {
         on: bool,
@@ -168,7 +172,7 @@ pub fn settings_status(settings: &Settings) -> Value {
     serde_json::json!({
         "equaliser": { "on": equaliser.on, "gains": equaliser.gains, "presets": presets },
         "discord": { "on": settings.discord.on, "id": settings.discord.id },
-        "look": { "look": settings.look, "blur": settings.blur },
+        "look": { "look": settings.look, "blur": settings.blur, "mini": settings.mini },
         "phone": { "on": settings.phone.on },
         "updates": { "on": settings.auto_update, "version": crate::update::CURRENT },
     })
@@ -190,6 +194,12 @@ mod tests {
             Some(Ask::OpenDiscordSite)
         );
         assert_eq!(read(r#"{"type":"open","url":"https://x"}"#), None);
+        assert_eq!(
+            read(r#"{"type":"mini-shape","shape":"square"}"#),
+            Some(Ask::MiniShape {
+                shape: Mini::Square
+            })
+        );
         assert_eq!(
             read(r#"{"type":"look","look":"floating","blur":"reduced"}"#),
             Some(Ask::Look {

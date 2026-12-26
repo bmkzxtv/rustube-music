@@ -1,6 +1,7 @@
 // Part of the script that runs inside the YouTube Music page. See mod.rs.
 
-// The mini player.
+// The mini player. It has two shapes: a strip with a small cover beside the name
+// and the buttons, and a square that is all cover, with the rest under the mouse.
 
 let mini = null;
 
@@ -11,18 +12,19 @@ const control = (name, label, command) => {
   return button;
 };
 
-const buildMini = () => {
+const buildMini = (square) => {
   const host = make('div', { id: 'rustube-mini' });
   const root = host.attachShadow({ mode: 'closed' });
   root.adoptedStyleSheets = [sheet(`
-    :host { font: 400 13px/1.35 var(--rb-font, Roboto), "Segoe UI", sans-serif; color: #fff; user-select: none; }
+    :host { font: 400 13px/1.35 Rubik, "Segoe UI", sans-serif; color: #fff; user-select: none; }
     .backdrop { position: absolute; inset: -40px; background: #18181b; }
     .backdrop div { position: absolute; inset: 0; background: #18181b center / cover; filter: blur(28px) brightness(.42) saturate(1.3); }
     .box { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 12px 14px 14px 12px; box-sizing: border-box; }
     .art { position: relative; width: 84px; height: 84px; flex: none; overflow: hidden; border-radius: 8px; background: #2a2a2e; }
     .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .side { flex: 1; min-width: 0; }
-    .title, .artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-right: 26px; text-align: left; }
+    /* Only the sides are cut. Arabic letters reach far below their line. */
+    .title, .artist { overflow: clip visible; white-space: nowrap; text-overflow: ellipsis; margin-right: 26px; text-align: left; }
     .moving { text-overflow: clip; }
     .moving span { display: inline-block; }
     .title { font-weight: 500; font-size: 15px; }
@@ -48,6 +50,22 @@ const buildMini = () => {
     .bar::before, .bar div { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.22); }
     .bar div { background: var(--rustube-accent, #ff9a62); transform-origin: left; transform: scaleX(0); }
     .bar:hover::before, .bar:hover div { height: 6px; }
+
+    .square { display: block; padding: 0; }
+    .square .art { position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; }
+    .square .side { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 14px 18px; background: linear-gradient(rgba(0, 0, 0, .5), rgba(0, 0, 0, .58) 50%, rgba(0, 0, 0, .82)); }
+    .square :is(.side, .expand) { opacity: 0; transition: opacity .18s; }
+    /* While nothing plays there is no cover either. */
+    .square:is(:hover, :focus-within, .bare) :is(.side, .expand) { opacity: 1; }
+    .square :is(.title, .artist) { margin-right: 40px; }
+    .square .controls { position: absolute; inset: 0; justify-content: center; gap: 14px; margin: 0; }
+    .square .controls button { width: 40px; height: 40px; padding: 8px; }
+    .square .controls .toggle { width: 52px; height: 52px; padding: 11px; }
+    .square .toggle svg { width: 30px; height: 30px; }
+    .square .controls .like { position: absolute; right: 8px; bottom: 16px; margin: 0; }
+    .square .expand { top: 8px; right: 8px; width: 32px; height: 32px; padding: 6px; }
+    .square .expand svg { width: 20px; height: 20px; }
+    .square .bar::before { background: rgba(0, 0, 0, .35); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   `)];
   const parts = {
@@ -77,7 +95,7 @@ const buildMini = () => {
         control('next', 'Next', commands.next),
         parts.like));
   parts.side.addEventListener('mouseenter', () => sweep(parts.title));
-  parts.box = make('div', { className: 'box' }, parts.art, parts.side,
+  parts.box = make('div', { className: square ? 'box square' : 'box' }, parts.art, parts.side,
     control('expand', 'Back to the full window (Ctrl+M)', () => post({ type: 'mini' })),
     bar);
   parts.box.addEventListener('mousedown', (event) => { if (event.button === 0) event.preventDefault(); });
@@ -96,8 +114,8 @@ const buildMini = () => {
     parts.artist.textContent = `Volume ${level}`;
     mini.message = setTimeout(() => { if (mini) { mini.message = 0; drawMini(); } }, 1200);
   }, { passive: false });
-  root.append(parts.backdrop, parts.box);
-  return { host, parts, art: null, title: '', message: 0, sweeping: 0 };
+  root.append(...(square ? [] : [parts.backdrop]), parts.box);
+  return { host, parts, square, art: null, title: '', message: 0, sweeping: 0 };
 };
 
 const drawProgress = () => {
@@ -120,12 +138,13 @@ const drawMini = () => {
   if (!mini.message) parts.artist.textContent = state.artist;
   parts.like.setAttribute('aria-pressed', String(state.like === 'like'));
   parts.box.classList.toggle('playing', state.playing);
+  parts.box.classList.toggle('bare', !state.art);
   const cover = state.art;
   if (cover !== mini.art) {
     mini.art = cover;
     const layer = make('div');
     if (cover) layer.style.backgroundImage = `url(${JSON.stringify(cover)})`;
-    blend(parts.backdrop, layer, cover, 500);
+    if (!mini.square) blend(parts.backdrop, layer, cover, 500);
     blend(parts.art, cover ? make('img', { src: cover, alt: '', draggable: false }) : make('div'), cover, 350);
   }
   drawProgress();
@@ -134,12 +153,16 @@ const drawMini = () => {
 // Only the window shrinks. The page keeps its full size, so it never lays
 // itself out again, and the mini player covers the corner that is visible.
 // `scale` is the monitor's scale; 0 turns the mini player off.
-const setMini = (scale) => {
+const setMini = ({ scale, width, height, square }) => {
   if (scale && !mini) {
-    mini = buildMini();
+    mini = buildMini(square);
+    Object.assign(mini.host.style, { width: `${width}px`, height: `${height}px` });
     document.body.append(mini.host);
-    animate(mini.parts.art, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
-    animate(mini.parts.side, [{ transform: 'translateX(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
+    if (square) animate(mini.parts.art, [{ transform: 'scale(1.06)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
+    else {
+      animate(mini.parts.art, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
+      animate(mini.parts.side, [{ transform: 'translateX(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380);
+    }
   } else if (!scale && mini) {
     clearTimeout(mini.sweeping);
     mini.host.remove();
