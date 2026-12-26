@@ -1,6 +1,7 @@
 //! Finds lyrics on LRCLIB, a free public lyrics library. The song's name,
 //! artist and length are sent there, and only while the lyrics view is open.
 
+use crate::bridge::PlayerState;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::{Mutex, PoisonError};
@@ -13,13 +14,34 @@ pub struct Song {
     pub title: String,
     pub artist: String,
     pub duration: f64,
+    /// Another title and artist that it may be found under.
+    pub also: Option<(String, String)>,
 }
 
 impl Song {
+    /// The song that plays, unless its names are not known yet. Most Arabic songs are
+    /// in LRCLIB with English letters, so those come first.
+    pub fn of(player: &PlayerState) -> Option<Self> {
+        let shown = (player.title.clone(), player.artist.clone());
+        let (first, also) = match &player.names {
+            Some(names) if (&names.title, &names.artist) != (&shown.0, &shown.1) => {
+                ((names.title.clone(), names.artist.clone()), Some(shown))
+            }
+            _ => (shown, None),
+        };
+        (!first.0.is_empty()).then_some(Self {
+            title: first.0,
+            artist: first.1,
+            duration: player.duration,
+            also,
+        })
+    }
+
     /// The length can be a little off when it is first reported.
     pub fn is_same(&self, other: &Self) -> bool {
         self.title == other.title
             && self.artist == other.artist
+            && self.also == other.also
             && (self.duration - other.duration).abs() < 2.0
     }
 }
@@ -95,8 +117,36 @@ impl Library {
 
 /// `get` fetches an address and returns the body, or `None` on a network error.
 fn find(song: &Song, get: impl Fn(&str) -> Option<Vec<u8>>) -> Lyrics {
-    let title = search_title(&song.title, &song.artist);
-    let artist = search_artist(&song.artist);
+    let first = find_as(&song.title, &song.artist, song.duration, &get);
+    let Some((title, artist)) = &song.also else {
+        return first;
+    };
+    let worth = |found: &Lyrics| match found {
+        Lyrics::Synced(_) => 4,
+        Lyrics::Plain(_) => 3,
+        Lyrics::Instrumental => 2,
+        Lyrics::Offline => 1,
+        Lyrics::Missing => 0,
+    };
+    if worth(&first) == 4 {
+        return first;
+    }
+    let second = find_as(title, artist, song.duration, &get);
+    if worth(&second) > worth(&first) {
+        second
+    } else {
+        first
+    }
+}
+
+fn find_as(
+    title: &str,
+    artist: &str,
+    duration: f64,
+    get: &impl Fn(&str) -> Option<Vec<u8>>,
+) -> Lyrics {
+    let title = search_title(title, artist);
+    let artist = search_artist(artist);
     let searches = [
         address(&[("track_name", &title), ("artist_name", &artist)]),
         address(&[("q", &format!("{title} {artist}"))]),
@@ -108,7 +158,7 @@ fn find(song: &Song, get: impl Fn(&str) -> Option<Vec<u8>>) -> Lyrics {
         let Some(body) = get(&search) else { continue };
         reached = true;
         let entries: Vec<Entry> = serde_json::from_slice(&body).unwrap_or_default();
-        match pick(&entries, &title, &artist, song.duration) {
+        match pick(&entries, &title, &artist, duration) {
             Some(found @ Lyrics::Synced(_)) => return found,
             Some(other) => fallback = fallback.or(Some(other)),
             None => {}
@@ -216,6 +266,7 @@ const EXTRAS: &[&str] = &[
     "m/v",
     "feat",
     "ft",
+    "بمشاركه",
     "exclusive",
     "كليب",
     "حصري",
@@ -316,7 +367,7 @@ fn search_title(title: &str, artist: &str) -> String {
 fn search_artist(artist: &str) -> String {
     let artist = artist.strip_suffix(" - Topic").unwrap_or(artist);
     artist
-        .split([',', '&', '|', '•'])
+        .split([',', '،', '&', '|', '•'])
         .next()
         .unwrap_or_default()
         .trim()
@@ -369,6 +420,7 @@ fn alike(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bridge::Names;
 
     fn entry(
         track: &str,
@@ -486,6 +538,7 @@ mod tests {
             title: "Song".into(),
             artist: "Artist".into(),
             duration: 200.0,
+            also: None,
         };
         assert_eq!(library.find(&song, |_| None), Lyrics::Offline);
         assert_eq!(library.known(&song), None, "worth another try");
@@ -500,11 +553,69 @@ mod tests {
     }
 
     #[test]
+    fn arabic_names_find_what_english_ones_do() {
+        let mut player = PlayerState {
+            title: "ألفين باب".into(),
+            artist: "أميمة طالب".into(),
+            duration: 286.0,
+            ..PlayerState::default()
+        };
+        let shown = Some((player.title.clone(), player.artist.clone()));
+        assert_eq!(Song::of(&player).unwrap().title, "ألفين باب");
+        player.names = Some(Names::default());
+        assert_eq!(Song::of(&player), None, "the names are on their way");
+        player.names = Some(Names {
+            title: "Alfin Bab".into(),
+            artist: "Oumaima Taleb".into(),
+        });
+        let song = Song::of(&player).unwrap();
+        assert_eq!((song.title.as_str(), &song.also), ("Alfin Bab", &shown));
+
+        // Each library entry is found under one spelling only.
+        let entry = |title: &str, artist: &str, words: &str| {
+            format!(
+                r#"[{{"trackName":"{title}","artistName":"{artist}","duration":286.0,{words}}}]"#
+            )
+        };
+        let timed = r#""syncedLyrics":"[00:01.00]a\n[00:02.00]b""#;
+        let plain = r#""plainLyrics":"la la""#;
+        let look = |english: Option<&str>, arabic: Option<&str>| {
+            find(&song, |url| {
+                let is_arabic = url.contains('%');
+                let (words, title, artist) = if is_arabic {
+                    (arabic, "ألفين باب", "أميمة طالب")
+                } else {
+                    (english, "Alfin Bab", "Oumaima Taleb")
+                };
+                Some(
+                    words
+                        .map_or("[]".into(), |w| entry(title, artist, w))
+                        .into(),
+                )
+            })
+        };
+        assert!(matches!(look(Some(timed), None), Lyrics::Synced(_)));
+        assert!(matches!(look(None, Some(timed)), Lyrics::Synced(_)));
+        assert!(matches!(look(Some(plain), Some(timed)), Lyrics::Synced(_)));
+        assert!(matches!(look(Some(plain), None), Lyrics::Plain(_)));
+        assert_eq!(look(None, None), Lyrics::Missing);
+        assert_eq!(find(&song, |_| None), Lyrics::Offline);
+
+        // Songs from elsewhere have one name, and are looked up once.
+        player.names = Some(Names {
+            title: player.title.clone(),
+            artist: player.artist.clone(),
+        });
+        assert_eq!(Song::of(&player).unwrap().also, None);
+    }
+
+    #[test]
     fn tells_missing_from_offline() {
         let song = Song {
             title: "Song".into(),
             artist: "Artist".into(),
             duration: 200.0,
+            also: None,
         };
         assert_eq!(find(&song, |_| None), Lyrics::Offline);
         assert_eq!(find(&song, |_| Some(b"[]".to_vec())), Lyrics::Missing);

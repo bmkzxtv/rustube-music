@@ -43,6 +43,8 @@ Neither is code-signed, so Windows SmartScreen may warn about them the first tim
   all cover and shows its buttons when the mouse is on it. Choose under Appearance. Drag it
   anywhere, turn the mouse wheel over it for the volume, and like the song from it.
   Ctrl+M, Esc or a double-click brings the full window back.
+- **Song names in Arabic**, if you want: Arabic songs, albums and artists are written in Arabic,
+  while the menu stays as it is. The switch is under Appearance.
 - **Equaliser** with ten bands, presets, and room for your own.
 - **Phone control**: scan a QR code and use YouTube Music on your phone while it plays on the PC: Home,
   Explore, Library, search, albums, artists, playlists, the queue, lyrics and the player. Same network only.
@@ -143,6 +145,7 @@ publish your own version, put your repository in `SOURCE` in `src/update.rs`.
     python tests/frame_test.py      # the top bar as a title bar
     python tests/floating_test.py   # the Floating look at many window sizes
     python tests/now_test.py        # the Now Playing screen in both looks
+    python tests/names_test.py      # song names in Arabic
 
 ## Finding problems
 
@@ -160,6 +163,7 @@ rates. It contains no song names or account details. Change `on` to `off` when d
 | `src/page/` | The script inside the page: controls, mini player, lyrics, equaliser, and the check for changes |
 | `src/page/floating.js`, `src/page/playlists.js` | The Floating look: style on top of YouTube's own page, and the playlists in its slim menu |
 | `src/page/now.js` | The Now Playing screen: YouTube's own player page, laid out anew |
+| `src/page/names.js` | Asks YouTube for the names of songs in Arabic, and for the English ones that lyrics are found by |
 | `src/bridge.rs` | Messages between the page and the app |
 | `src/panel/` | The side panel, a page of its own that YouTube's page cannot reach |
 | `src/cover.rs`, `src/font.rs`, `src/layout.rs` | The cover's colours and blurred picture, the typeface, and where the two pages lie |

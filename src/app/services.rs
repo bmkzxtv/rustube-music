@@ -73,6 +73,10 @@ impl App {
                 self.refresh_frame();
             }
             Ask::MiniShape { shape } => self.settings.mini = shape,
+            Ask::ArabicNames { on } => {
+                self.settings.arabic_names = on;
+                self.send(Command::ArabicNames(on));
+            }
             Ask::Equaliser { on, gains } => {
                 self.settings.equaliser.on = on;
                 self.settings.equaliser.gains = gains.map(|g| g.clamp(-12.0, 12.0));
@@ -373,18 +377,11 @@ impl App {
 
     /// Looks for the current song's lyrics, if they are on screen.
     pub(super) fn look_up_lyrics(&mut self) {
-        let player = &self.player;
-        if !self.lyrics_open
-            || !self.webview_visible()
-            || player.title.is_empty()
-            || player.duration <= 0.0
-        {
+        if !self.lyrics_open || !self.webview_visible() || self.player.duration <= 0.0 {
             return;
         }
-        let song = Song {
-            title: player.title.clone(),
-            artist: player.artist.clone(),
-            duration: player.duration,
+        let Some(song) = Song::of(&self.player) else {
+            return;
         };
         // The name and the length of a new song can arrive one after the other.
         if self.lyrics_song.as_ref().is_some_and(|s| s.is_same(&song)) {

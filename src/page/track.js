@@ -49,6 +49,7 @@ const track = () => {
     volume: getVolume(),
     like: likeStatus(),
     repeat: repeatMode(),
+    names: info.title ? englishNames(videoId()) : null,
   };
 };
 

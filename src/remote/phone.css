@@ -19,8 +19,10 @@ img { display: block; }
 .round:active, #play:active { scale: .86; }
 .chips button:active, .actions button:active, .tile:active, .all:active, .card:active { scale: .96; }
 .text { display: block; flex: 1; min-width: 0; }
-.text > *, .one { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
-.two { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; text-align: left; }
+.text > *, .one { display: block; overflow: hidden; overflow: clip visible; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+/* A name reads in its own direction, and keeps its beginning if it is too long. */
+.text > *, .one, .two { unicode-bidi: plaintext; }
+.two { display: -webkit-box; overflow: hidden; overflow: clip; overflow-clip-margin: 3px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; text-align: left; }
 
 /* ---- the frame: pages, small player, tabs ---- */
 #shell { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); }

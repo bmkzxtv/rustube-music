@@ -13,6 +13,21 @@ const pageStyle = sheet(`
   ytmusic-chip-cloud-renderer *::-webkit-scrollbar:horizontal,
   ytmusic-carousel *::-webkit-scrollbar:horizontal { display: none !important; }
 
+  /* Arabic letters reach further up and down than the lines YouTube cuts names at.
+     Boxes that are cut this way do not get narrower by themselves, hence the width. */
+  ytmusic-two-row-item-renderer :is(.title-group, .subtitle),
+  ytmusic-responsive-list-item-renderer :is(.flex-columns, .title-column, .secondary-flex-columns, yt-formatted-string),
+  :is(ytmusic-navigation-button-renderer, ytmusic-multi-row-list-item-renderer, ytmusic-card-shelf-renderer, ytmusic-carousel-shelf-basic-header-renderer, ytmusic-shelf-renderer h2) yt-formatted-string,
+  ytmusic-player-queue-item :is(.song-title, .byline), ytmusic-responsive-header-renderer .title,
+  yt-formatted-string[ellipsis-truncate-styling] > :is(a, span).yt-formatted-string:last-child { overflow: clip !important; overflow-clip-margin: 3px; min-width: 0; }
+  :is(ytmusic-carousel-shelf-basic-header-renderer, ytmusic-responsive-header-renderer, ytmusic-card-shelf-renderer) .title.title, ytmusic-shelf-renderer h2 yt-formatted-string { overflow-clip-margin: 9px; }
+  ytmusic-carousel #items.ytmusic-carousel { padding-bottom: 3px; }
+  /* Each name reads in its own direction and keeps its beginning if it is too long,
+     but starts where all the others do. */
+  yt-formatted-string, yt-formatted-string[ellipsis-truncate-styling] > :is(a, span) { unicode-bidi: plaintext; text-align: -webkit-match-parent; }
+  yt-formatted-string > a { text-align: -webkit-match-parent; }
+  ytmusic-immersive-header-renderer .monthly-listener { text-align: -webkit-match-parent !important; }
+
   .rustube-button {
     width: 40px; height: 40px; margin: 0 8px 0 0; padding: 8px; flex: none;
     border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer;
