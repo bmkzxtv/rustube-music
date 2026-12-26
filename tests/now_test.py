@@ -292,9 +292,11 @@ def main():
         page.hover("#main-panel")
         page.wait_for_timeout(300)
         check("songs with a video have the switch on the cover", style(page, ".av", "opacity") == "1" and box(page, ".av-toggle")[1] > box(page, "#player")[1])
-        page.evaluate("song('A name that is a good deal longer than most', 'Somebody'); document.getElementById('v').dispatchEvent(new Event('playing', { bubbles: true })); 0")
-        page.wait_for_timeout(500)
+        label = "document.querySelector('ytmusic-player-bar .title').textContent = {}; document.getElementById('v').dispatchEvent(new Event('timeupdate', {{ bubbles: true }})); 0"
+        page.evaluate(label.format("'A name that is a good deal longer than most'"))
         check("long names are written smaller", style(page, "ytmusic-player-bar .title", "font-size") == "22px", style(page, "ytmusic-player-bar .title", "font-size"))
+        page.evaluate(label.format("'Short'"))
+        check("and short ones large again", style(page, "ytmusic-player-bar .title", "font-size") == "32px")
         page.keyboard.press("Escape")
         page.wait_for_timeout(900)
         check("the floating player is back afterwards", box(page, "ytmusic-player-bar") == bar and page.is_visible("#rustube-lyrics-button"), (box(page, "ytmusic-player-bar"), bar))

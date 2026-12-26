@@ -167,7 +167,7 @@ const nowFits = () => {
   const page = playerPage(), bar = playerBar();
   return Boolean(page && bar)
     && ['#main-panel', '#player', '#side-panel', '#tab-renderer'].every((part) => page.querySelector(part))
-    && ['.left-controls-buttons', '#play-pause-button', '#progress-bar', '.content-info-wrapper', '.middle-controls-buttons', '.right-controls-buttons'].every((part) => bar.querySelector(part));
+    && ['.left-controls-buttons', '#play-pause-button', '#progress-bar', '.content-info-wrapper .title', '.middle-controls-buttons', '.right-controls-buttons'].every((part) => bar.querySelector(part));
 };
 
 const buildNow = () => {
@@ -240,7 +240,15 @@ const buildNow = () => {
   return parts;
 };
 
-const drawTimes = () => {
+const drawSong = () => {
+  // A long name is written smaller. During an ad the player shows another one.
+  const name = playerBar().querySelector('.content-info-wrapper .title').textContent.trim().length;
+  if (name !== now.name) {
+    now.name = name;
+    const size = name <= 22 ? '' : name <= 32 ? '26px' : '22px', { style } = document.documentElement;
+    if (size) style.setProperty('--np-name', size);
+    else style.removeProperty('--np-name');
+  }
   const { time, length } = songClock();
   const live = isLive();
   now.passed.textContent = live ? 'Live' : clock(time);
@@ -336,13 +344,6 @@ const followQueue = (jump) => {
 };
 
 // ------------------------------------------------------------- open and close
-const setName = () => {
-  const { length } = track().title;
-  const size = length <= 22 ? '' : length <= 32 ? '26px' : '22px';
-  if (size) document.documentElement.style.setProperty('--np-name', size);
-  else document.documentElement.style.removeProperty('--np-name');
-};
-
 const sharpenNow = () => {
   const cover = playerPage().querySelector('#song-image img');
   if (cover) sharpen(cover, 1200);
@@ -357,8 +358,7 @@ const enterNow = () => {
   page.classList.add('rustube-now');
   now = buildNow();
   document.body.append(now.host);
-  setName();
-  drawTimes();
+  drawSong();
   sharpenNow();
   sharpenQueue();
   const queue = document.querySelector('ytmusic-player-queue');
@@ -450,11 +450,11 @@ const say = async (text) => {
 
 const nowSongChanged = () => {
   if (!now) return;
-  setName();
-  drawTimes();
+  drawSong();
   // YouTube fills its lists a moment later, and then shows the queue again.
   setTimeout(() => {
     if (!now) return;
+    drawSong();
     drawTabs();
     if (now.tab === 'next') followQueue(false);
     else if (now.tab !== 'words') pressTab(now.tab);

@@ -27,7 +27,7 @@ PAGE = """<!doctype html><title>x</title><style>html, body, div, span { backgrou
 <ytmusic-nav-bar><div class="right-content"><a>avatar</a></div></ytmusic-nav-bar>
 <div id="movie_player"><video src="/tone.wav"></video></div><input id="volume-slider">
 <ytmusic-app-layout player-visible><ytmusic-player-bar><div class="left-controls-buttons"><button class="previous-button"></button><button id="play-pause-button"></button>
-<button class="next-button"></button></div><button class="shuffle"></button><div id="progress-bar"></div><div class="content-info-wrapper"></div><div class="middle-controls-buttons"></div>
+<button class="next-button"></button></div><button class="shuffle"></button><div id="progress-bar"></div><div class="content-info-wrapper"><span class="title"></span></div><div class="middle-controls-buttons"></div>
 <div class="right-controls-buttons"></div><button class="toggle-player-page-button"></button>
 <ytmusic-like-button-renderer like-status="INDIFFERENT"><div id="button-shape-like"><button id="like"></button></div></ytmusic-like-button-renderer></ytmusic-player-bar>
 <ytmusic-player-page><div id="main-panel"><div id="player"></div></div><div id="side-panel"><div id="tab-renderer"></div></div></ytmusic-player-page></ytmusic-app-layout>

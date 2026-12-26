@@ -16,7 +16,7 @@ const buildMini = (square) => {
   const host = make('div', { id: 'rustube-mini' });
   const root = host.attachShadow({ mode: 'closed' });
   root.adoptedStyleSheets = [sheet(`
-    :host { font: 400 13px/1.35 var(--rb-font, Roboto), "Segoe UI", sans-serif; color: #fff; user-select: none; }
+    :host { font: 400 13px/1.35 Rubik, "Segoe UI", sans-serif; color: #fff; user-select: none; }
     .backdrop { position: absolute; inset: -40px; background: #18181b; }
     .backdrop div { position: absolute; inset: 0; background: #18181b center / cover; filter: blur(28px) brightness(.42) saturate(1.3); }
     .box { position: absolute; inset: 0; display: flex; align-items: center; gap: 14px; padding: 12px 14px 14px 12px; box-sizing: border-box; }

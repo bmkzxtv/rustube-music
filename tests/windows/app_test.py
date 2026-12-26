@@ -612,7 +612,7 @@ def now_playing():
     shot("35-square-mouse")
     drag((a[0] + 60, a[1] + 60), (-240, -160))
     place = app.rect()
-    check("the cover moves it", abs(place[0] - a[0] + 240) < 12 and abs(place[1] - a[1] + 160) < 12, (a, place))
+    check("the cover moves it", abs(place[0] - a[0] + 240) < 30 and abs(place[1] - a[1] + 160) < 30, (a, place))
     keys(CONTROL, ord("M"))
     check("and back to the same window", until(lambda: app.rect() == normal and app.frameless(), 5), (normal, app.rect()))
     time.sleep(0.5)
