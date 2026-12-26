@@ -3,6 +3,8 @@
     python tests/names_test.py
 """
 import gzip, json, pathlib, re
+from io import BytesIO
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -44,6 +46,16 @@ Object.assign(document.getElementById('movie_player'), { getVideoData: () => ({ 
 const play = (video, title, artist) => { id = video; navigator.mediaSession.metadata = new MediaMetadata({ title, artist }); document.querySelector('video').dispatchEvent(new Event('playing')); };
 draw();
 </script></body></html>"""
+
+
+# A row of a list, with the parts of YouTube's own style that cut long names.
+ROW = """<style>
+  #rows { position: fixed; left: 20px; top: 200px; width: 220px; background: #000; color: #fff; font: 14px/1.2 sans-serif; }
+  .flex-columns { display: flex; overflow: hidden; margin: 20px 0; } .title-column { display: flex; flex: 1; overflow: hidden; }
+  yt-formatted-string { display: block; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+</style><div id="rows">%s</div>""" % "".join(
+    f'<ytmusic-responsive-list-item-renderer><div class="flex-columns"><div class="title-column"><yt-formatted-string ellipsis-truncate-styling class="title">{name}</yt-formatted-string></div></div></ytmusic-responsive-list-item-renderer>'
+    for name in ("رجع حبيبي", "40 ألف مرة", "أول الكلام ثم كلام طويل جدا لا يكفيه المكان في هذا السطر", "First words and then many more that do not fit"))
 
 
 def main():
@@ -141,6 +153,28 @@ def main():
         check("and back to English", shown()[1] == "Kol Leila | Bohemian Rhapsody", shown())
         start()
         check("also at the next start", shown()[1] == "Kol Leila | Bohemian Rhapsody" and asked == [], (shown(), asked))
+
+        # What the names look like in YouTube's lists.
+        page.evaluate("(html) => { const box = document.createElement('div'); box.innerHTML = html; document.body.append(box); }", ROW)
+
+        def ink(style=""):
+            """Where each row is not black: left, top, right, bottom."""
+            page.evaluate("(css) => { (window.extra = window.extra || document.head.appendChild(document.createElement('style'))).textContent = css; }", style)
+            found = []
+            for n in range(4):
+                box = page.evaluate(f"(() => {{ const b = document.querySelectorAll('#rows .title')[{n}].getBoundingClientRect(); return [b.left, b.top, b.width]; }})()")
+                clip = {"x": 0, "y": box[1] - 10, "width": 400, "height": 38}
+                found.append(Image.open(BytesIO(page.screenshot(clip=clip))).convert("L").crop((20, 0, 240, 38)).point(lambda v: 255 if v > 60 else 0).getbbox())
+            return found
+        now, whole = ink(), ink("#rows * { overflow: visible !important; }")
+        check("no part of an Arabic letter is cut", now[0] == whole[0] and now[1] == whole[1], (now, whole))
+        check("names start at the left", now[0][0] <= 3 and now[1][0] <= 3 and now[0][2] < 120, now)
+        widths = page.evaluate("[...document.querySelectorAll('#rows .title')].map((e) => e.clientWidth)")
+        check("long ones end with dots at the edge", widths[2:] == [220, 220] and page.evaluate("[...document.querySelectorAll('#rows .title')].map((e) => e.scrollWidth > e.clientWidth)")[3], widths)
+        first = page.evaluate("(() => { const t = document.querySelectorAll('#rows .title')[2], r = document.createRange(); r.setStart(t.firstChild, 0); r.setEnd(t.firstChild, 3); const a = r.getBoundingClientRect(), b = t.getBoundingClientRect(); return [a.left - b.left, b.right - a.right]; })()")
+        check("and keep their beginning, in Arabic too", first[0] > 100 and abs(first[1]) < 2, first)
+        number = page.evaluate("(() => { const t = document.querySelectorAll('#rows .title')[1].firstChild, at = (a, b) => { const r = document.createRange(); r.setStart(t, a); r.setEnd(t, b); return r.getBoundingClientRect().left; }; return [at(0, 2), at(3, 6)]; })()")
+        check("a number before Arabic words is read first", number[0] > number[1], number)
         check("no script errors", errors == [], errors)
         browser.close()
     print(f"{passed} checks passed")

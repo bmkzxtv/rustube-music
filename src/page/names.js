@@ -37,7 +37,7 @@ window.fetch = (...parts) => {
 
 // The first page comes along with the document, in the page's language. Without it
 // YouTube asks for that page again, as it does for any other.
-if (arabic) {
+const withoutFirstPage = () => {
   let config;
   Object.defineProperty(window, 'ytcfg', {
     configurable: true,
@@ -54,6 +54,9 @@ if (arabic) {
       };
     },
   });
+};
+if (arabic) {
+  try { withoutFirstPage(); } catch { /* then the first page is in the page's language */ }
 }
 
 // ----------------------------------------------------------- the English names
