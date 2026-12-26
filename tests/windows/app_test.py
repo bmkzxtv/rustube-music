@@ -610,7 +610,7 @@ def now_playing():
     move(app.origin()[0] + 60, app.origin()[1] + 60)
     time.sleep(0.5)
     shot("35-square-mouse")
-    drag((a[0] + 60, a[1] + 60), (-240, -160))
+    drag((a[0] + 60, a[1] + 60), (-240, -160), 80)
     place = app.rect()
     check("the cover moves it", abs(place[0] - a[0] + 240) < 30 and abs(place[1] - a[1] + 160) < 30, (a, place))
     keys(CONTROL, ord("M"))
