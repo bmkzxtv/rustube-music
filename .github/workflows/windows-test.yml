@@ -9,29 +9,6 @@ permissions:
   contents: write
 concurrency: { group: windows-test, cancel-in-progress: true }
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: build-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: build-
-      - run: sudo apt-get update -q && sudo apt-get install -yq mingw-w64 nsis
-      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
-      - run: ./installer/build.sh
-      - name: The same program for a page of our own
-        run: |
-          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
-          cargo build --target x86_64-pc-windows-gnu
-          mkdir -p out/debug
-          cp target/x86_64-pc-windows-gnu/debug/rustube-music.exe dist/Rustube-Music/WebView2Loader.dll out/debug/
-          cp dist/*.exe out/
-      - uses: actions/upload-artifact@v4
-        with: { name: program, path: out, retention-days: 3 }
   installer:
     runs-on: windows-latest
     steps:
@@ -39,6 +16,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release
+      - name: The same program for a page of our own
+        run: cargo build
       - name: Pack it as ci.yml does
         shell: pwsh
         run: |
@@ -48,20 +27,19 @@ jobs:
           Copy-Item target\release\rustube-music.exe, README.md, LICENSE, THIRD-PARTY.txt $stage
           choco install nsis -y --no-progress
           & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 "/DVERSION=$version" "/DFILES=$stage" installer\rustube-music.nsi
+          New-Item -ItemType Directory -Force -Path out\debug | Out-Null
+          Move-Item installer\Rustube-Music-Setup-*.exe out
+          Copy-Item target\debug\rustube-music.exe out\debug
       - uses: actions/upload-artifact@v4
-        with: { name: installer, path: installer/Rustube-Music-Setup-*.exe, retention-days: 3 }
+        with: { name: program, path: out, retention-days: 3 }
   run:
-    needs: [build, installer]
+    needs: installer
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: program, path: program }
-      - run: rm program/Rustube-Music-Setup-*.exe
-        shell: bash
-      - uses: actions/download-artifact@v4
-        with: { name: installer, path: program }
       - uses: actions/setup-python@v5
         with: { python-version: '3.13' }
       - run: pip install pillow pywin32 websocket-client psutil
