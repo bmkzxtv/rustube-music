@@ -10,6 +10,7 @@ const WITH_NAMES = /\/youtubei\/v1\/(browse|search|next|player|music\/get_queue|
 const plainFetch = window.fetch.bind(window);
 let arabic = false;
 let namesFailed = false;
+let pagesAsked = 0;
 // The app sends this too, but only after YouTube has made its first requests.
 try { arabic = localStorage.getItem(NAMES) === '1'; } catch { /* then it is set later */ }
 
@@ -29,6 +30,7 @@ const inArabic = async (request) => {
 };
 window.fetch = (...parts) => {
   const [request] = parts;
+  if (/\/youtubei\/v1\/(browse|search)\?/.test(request && request.url)) pagesAsked += 1;
   if (!arabic || parts.length > 1 || !(request instanceof Request) || !WITH_NAMES.test(request.url)) return plainFetch(...parts);
   return inArabic(request).then((changed) => plainFetch(changed));
 };
@@ -87,13 +89,17 @@ const englishNames = (id) => {
 
 // ------------------------------------------------------------- the app's switch
 // Shows the open page again, with the names as they are wanted now. The song goes
-// on, and what is in the queue keeps its names.
-const openAgain = () => {
+// on, and what is in the queue keeps its names. YouTube holds on to the page that
+// came with the document for ten seconds, so right after the start this can take a
+// few tries.
+const openAgain = (tries = 6) => {
   const app = document.querySelector('ytmusic-app');
+  const before = pagesAsked;
   try {
     app.networkManager.clearCache();
     app.handleSignalActionSoftReloadPage();
   } catch { /* the names change with the next page */ }
+  if (tries > 1 && performance.now() < 40000) setTimeout(() => { if (pagesAsked === before) openAgain(tries - 1); }, 2000);
 };
 
 const setArabic = (on) => {

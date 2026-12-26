@@ -26,7 +26,7 @@ app.networkManager = {
     const key = path + JSON.stringify(body);
     if (!cache.has(key)) {
       const early = ytcfg.get('YTMUSIC_INITIAL_DATA').find((d) => d.path === path);
-      if (early && !body.again) cache.set(key, early.data);
+      if (early && performance.now() < 1500) cache.set(key, early.data);
       else {
         const text = JSON.stringify({ context: ytcfg.get('INNERTUBE_CONTEXT'), ...body });
         const packed = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
@@ -102,13 +102,16 @@ def main():
         check("and a song has one name", state()["title"] == "Kol Leila" and state()["names"] is None and asked == [], state())
 
         tell("names", True)
-        page.wait_for_timeout(500)
-        check("the switch shows the open page again, in Arabic", shown()[1] == "كل ليلة | Bohemian Rhapsody" and page.evaluate("refreshed") == 1, shown())
+        page.wait_for_timeout(300)
+        check("YouTube holds on to its first page for a while", shown()[1] == "Kol Leila | Bohemian Rhapsody" and asked == [], shown())
+        page.wait_for_timeout(2400)
+        check("the switch shows the open page again, in Arabic", shown()[1] == "كل ليلة | Bohemian Rhapsody" and page.evaluate("refreshed") == 2, shown())
         check("the menu stays in English", shown()[0] == "Home" and ("guide", "en", True, "v1") in asked, asked)
         check("the page keeps its direction and language", page.evaluate("[document.documentElement.dir, ytcfg.get('HL')]") == ["ltr", "en"])
         check("a request keeps the rest of it", ("browse", "ar", False, "v1") in asked, asked)
         tell("names", True)
-        check("saying it twice does nothing", page.evaluate("refreshed") == 1)
+        page.wait_for_timeout(2200)
+        check("saying it twice does nothing", page.evaluate("refreshed") == 2)
 
         # From the first moment on, at the next start.
         start()

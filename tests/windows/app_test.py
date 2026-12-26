@@ -20,7 +20,8 @@ LINES, FAILED = [], []
 
 
 def say(text):
-    print(text, flush=True)
+    sys.stdout.buffer.write((text + "\n").encode())
+    sys.stdout.flush()
     LINES.append(text)
     (OUT / "report.txt").write_text("\n".join(LINES) + "\n", encoding="utf8")
 
