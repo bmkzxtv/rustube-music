@@ -51,10 +51,10 @@ ok     Escape closes the screen first
 ok     then the controls
 ok     Ctrl+L opens it with the lyrics
 ok     and closes it
-FAILED the controls offer the square   
-FAILED then Ctrl+M opens a square   (0, 0)
-FAILED in the corner of the screen   ((-32000, -32000, -31840, -31972), (1920, 1080))
-FAILED the cover moves it   ((-32000, -32000, -31840, -31972), (-32000, -32000, -31840, -31972))
+ok     the controls offer the square
+ok     then Ctrl+M opens a square
+ok     in the corner of the screen
+FAILED the cover moves it   ((1640, 752, 1900, 1012), (1420, 606, 1680, 866))
 ok     and back to the same window
 ok     the square comes back where it was put
 ok     Escape leaves it
@@ -131,7 +131,7 @@ ok     without a title bar
 ok     its side panel opens
        Edg/158.0.0.0, 1180x811, scale 1, health true
        a song plays without an account: no, YouTube may not allow it on this machine
-       memory with YouTube Music open: 341 MB in 9 processes
+       memory with YouTube Music open: 327 MB in 9 processes
 ok     Start with PC is written
 ok     it quits
 ok     started with the PC it waits in the tray
@@ -140,4 +140,4 @@ ok     the uninstaller ends it and takes the program away
 ok     and everything it wrote
 ok     but not the sign-in and settings
 
-4 problems
+1 problems
