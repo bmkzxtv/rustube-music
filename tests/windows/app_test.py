@@ -705,7 +705,7 @@ def arabic_names():
     shot("41-arabic-search")
     time.sleep(6)
     win32gui.PostMessage(app.window(), win32con.WM_CLOSE, 0, 0)
-    check("it closes", until(lambda: not running(), 10))
+    check("it closes", until(lambda: app.process.poll() is not None, 10))
 
     app, seen = start()
     say(f"       {seen['heads'][:4]} {seen['titles']}")
