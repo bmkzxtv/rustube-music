@@ -21,6 +21,9 @@ pub enum Status {
     Checking,
     UpToDate,
     Downloading(String),
+    /// This version is out, but its installer is still being built. GitHub needs a
+    /// few minutes for that after the release was made.
+    Soon(String),
     /// The version and its installer.
     Ready(String, PathBuf),
     Failed(String),
@@ -69,11 +72,9 @@ fn check(folder: &Path, get: Get, on_status: &dyn Fn(Status)) -> Result<Status, 
         return Ok(Status::UpToDate);
     }
     let name = format!("Rustube-Music-Setup-{version}.exe");
-    let asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == name)
-        .ok_or_else(|| format!("Version {version} is out, but has no {name} attached."))?;
+    let Some(asset) = release.assets.iter().find(|a| a.name == name) else {
+        return Ok(Status::Soon(version));
+    };
     let expected = asset
         .digest
         .as_deref()
@@ -210,6 +211,16 @@ mod tests {
         assert!(!first.exists());
         // After installing it, nothing is newer, so it can go.
         attempt("kept", CURRENT, "", b"");
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn waits_for_an_installer_that_is_still_being_built() {
+        let folder = std::env::temp_dir().join(format!("rustube-soon-{}", std::process::id()));
+        let body = r#"{"tag_name":"v99.0.1","assets":[{"name":"notes.txt","browser_download_url":"https://x/n"}]}"#;
+        let get = |_: &str, _: usize| Ok((200, body.as_bytes().to_vec()));
+        let last = run(&folder, &get, &|_| {});
+        assert_eq!(last, Status::Soon("99.0.1".into()));
         assert!(!folder.exists());
     }
 

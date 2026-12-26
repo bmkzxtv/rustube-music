@@ -10,8 +10,6 @@ use std::{
 
 pub const MIN_WIDTH: f64 = 420.0;
 pub const MIN_HEIGHT: f64 = 480.0;
-/// The mini player's size.
-pub const MINI: (f64, f64) = (380.0, 112.0);
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -23,8 +21,10 @@ pub struct Settings {
     pub maximized: bool,
     pub close_to_tray: bool,
     pub global_shortcuts: bool,
-    /// Where the mini player was last put.
+    pub mini: Mini,
+    /// Where the mini player was last put, in each of its shapes.
     pub mini_position: Option<(i32, i32)>,
+    pub square_position: Option<(i32, i32)>,
     pub equaliser: Equaliser,
     pub discord: Discord,
     pub phone: Phone,
@@ -44,6 +44,27 @@ pub enum Look {
     #[default]
     #[serde(other)]
     Black,
+}
+
+/// The mini player's shape.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mini {
+    /// All cover. The name and the buttons appear under the mouse.
+    Square,
+    /// A small cover beside the name and the buttons.
+    #[default]
+    #[serde(other)]
+    Strip,
+}
+
+impl Mini {
+    pub fn size(self) -> (f64, f64) {
+        match self {
+            Mini::Square => (260.0, 260.0),
+            Mini::Strip => (380.0, 112.0),
+        }
+    }
 }
 
 /// How much of the cover shows behind the Floating look.
@@ -162,7 +183,9 @@ impl Default for Settings {
             maximized: false,
             close_to_tray: true,
             global_shortcuts: false,
+            mini: Mini::default(),
             mini_position: None,
+            square_position: None,
             equaliser: Equaliser::default(),
             discord: Discord::default(),
             phone: Phone::default(),
@@ -174,6 +197,14 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Where the mini player goes in the shape it has now.
+    pub fn mini_place(&mut self) -> &mut Option<(i32, i32)> {
+        match self.mini {
+            Mini::Square => &mut self.square_position,
+            Mini::Strip => &mut self.mini_position,
+        }
+    }
+
     /// A missing or damaged file is not an error: the app starts with defaults.
     pub fn load(path: &Path) -> Self {
         let mut s: Self = fs::read_to_string(path)
@@ -285,10 +316,19 @@ mod tests {
 
     #[test]
     fn an_unknown_look_does_not_lose_the_rest() {
-        let text = r#"{"look":"neon","blur":"reduced","close_to_tray":false}"#;
-        let s: Settings = serde_json::from_str(text).unwrap();
+        let text = r#"{"look":"neon","blur":"reduced","mini":"round","close_to_tray":false}"#;
+        let mut s: Settings = serde_json::from_str(text).unwrap();
         assert_eq!((s.look, s.blur), (Look::Black, Blur::Reduced));
-        assert!(!s.close_to_tray);
+        assert!(!s.close_to_tray && s.mini == Mini::Strip);
+        // Each shape keeps its own place.
+        *s.mini_place() = Some((1, 2));
+        s.mini = Mini::Square;
+        assert_eq!(*s.mini_place(), None);
+        *s.mini_place() = Some((3, 4));
+        assert_eq!(
+            (s.mini_position, s.square_position),
+            (Some((1, 2)), Some((3, 4)))
+        );
         let floating = serde_json::to_string(&Look::Floating).unwrap();
         assert_eq!(floating, r#""floating""#);
     }

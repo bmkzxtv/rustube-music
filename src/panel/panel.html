@@ -136,6 +136,10 @@
   .sample.cards u { left: 5px; width: 12px; }
   .sample.cards::after { content: ""; position: absolute; left: 34%; right: 18%; bottom: 10px; height: 12px; border-radius: 6px; background: radial-gradient(circle, var(--accent) 3.5px, transparent 4px), #1f1f26; }
 
+  /* The mini player in the corner of a screen. */
+  .sample.small-strip i, .sample.small-square i { top: auto; left: auto; right: 9px; bottom: 9px; width: 76px; height: 24px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) 24px, #3a3a42 24px); }
+  .sample.small-square i { width: 50px; height: 50px; background: var(--accent); }
+
   .app { display: flex; align-items: center; gap: 16px; margin: 6px 0 22px; }
   #logo { flex: none; width: 60px; height: 60px; stroke: none; }
   .app h2 { margin: 0; font-size: 18px; line-height: 24px; }
@@ -230,6 +234,12 @@
       <div class="choices" id="blur" role="group" aria-labelledby="blur-name"><button data-blur="off">Off</button><button data-blur="reduced">Reduced</button><button data-blur="full">Full</button></div>
       <p class="note" id="blur-note" style="margin-top: 12px"></p>
     </div>
+    <h2 id="mini-name">Mini player</h2>
+    <div class="looks" id="minis" role="group" aria-labelledby="mini-name" style="margin-bottom: 12px">
+      <button data-mini="strip"><span class="sample small-strip"><i></i></span><b>Strip</b></button>
+      <button data-mini="square"><span class="sample small-square"><i></i></span><b>Square</b></button>
+    </div>
+    <p class="note" id="mini-note"></p>
   </section>
 
   <section id="discord" hidden>
@@ -543,6 +553,8 @@ const BLURS = { off: 'One dark colour from the cover. The lightest choice for yo
 const sendLook = (change) => now && post({ type: 'look', look: now.look.look, blur: now.look.blur, ...change });
 for (const button of document.querySelectorAll('[data-look]')) button.onclick = () => sendLook({ look: button.dataset.look });
 for (const button of document.querySelectorAll('[data-blur]')) button.onclick = () => sendLook({ blur: button.dataset.blur });
+const MINIS = { strip: 'A small cover with the buttons beside it. Ctrl+M opens it.', square: 'Only the cover. The buttons appear when the mouse is on it. Ctrl+M opens it.' };
+for (const button of document.querySelectorAll('[data-mini]')) button.onclick = () => post({ type: 'mini-shape', shape: button.dataset.mini });
 
 // ------------------------------------------------- Discord, updates and about
 const sendDiscord = () => post({ type: 'discord', on: $('discord-on').checked, id: $('discord-id').value.trim() });
@@ -605,6 +617,8 @@ const show = (s) => {
   for (const button of document.querySelectorAll('[data-blur]')) press(button, button.dataset.blur === s.look.blur);
   $('blur-part').hidden = s.look.look !== 'floating';
   $('blur-note').textContent = BLURS[s.look.blur];
+  for (const button of document.querySelectorAll('[data-mini]')) press(button, button.dataset.mini === s.look.mini);
+  $('mini-note').textContent = MINIS[s.look.mini];
 
   press($('discord-tile'), s.discord.on && s.discord.kind !== 'bad');
   $('discord-tile').querySelector('span span').textContent = s.discord.short;

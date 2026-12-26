@@ -227,8 +227,12 @@ def own_page():
     source = (ROOT / "tests" / "floating_test.py").read_text(encoding="utf8")
     space = dict(json=json, base64=base64, struct=struct, re=re, pathlib=pathlib)
     exec(source[source.index("def key("):source.index("def picture(")], space)
+    source = (ROOT / "tests" / "now_test.py").read_text(encoding="utf8")
+    exec(source[source.index("SONGS = "):source.index("SIZES = ")], space)
+    # Its player page as well, and covers that need no network.
+    page = re.sub(r"https://lh3\.googleusercontent\.com/(\d+)[^\"']*", lambda m: f"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Crect width='90' height='90' fill='hsl({int(m[1]) * 47},50%25,45%25)'/%3E%3Ccircle cx='45' cy='45' r='24' fill='hsl({int(m[1]) * 47 + 120},60%25,70%25)'/%3E%3C/svg%3E".replace("'", "%27"), space["build"]())
     extra = "<script>window.keysSeen = ''; addEventListener('keydown', (e) => { keysSeen += e.key; });</script>"
-    return (space["PAGE"] + extra).encode()
+    return (page + extra).encode()
 
 
 def serve():
@@ -545,6 +549,82 @@ def black():
     app.kill()
 
 
+def now_playing():
+    """The Now Playing screen with the real mouse, keyboard and window."""
+    app = start_own("now", look="black")
+    page = tab("player")
+    is_open = lambda: page.run("document.documentElement.classList.contains('rustube-now')")
+    normal = app.rect()
+    app.click("player", "ytmusic-player-bar img.image")
+    check("a click on the cover opens the screen", until(is_open, 4))
+    time.sleep(0.9)
+    shot("30-now")
+    check("the window still has no title bar", app.frameless() and app.rect() == normal)
+    top, left = app.origin()[1] + 20, app.origin()[0] + 500
+    drag((left, top), (60, 40))
+    moved = app.rect()
+    check("its empty top moves the window", abs(moved[0] - normal[0] - 60) < 12 and abs(moved[1] - normal[1] - 40) < 12, (normal, moved))
+    click(left + 60, top + 40, 2)
+    check("a double click there maximises it", until(lambda: win32gui.GetWindowPlacement(app.window())[1] == win32con.SW_SHOWMAXIMIZED, 4))
+    time.sleep(0.8)
+    shot("31-now-maximised")
+    click(app.origin()[0] + 500, app.origin()[1] + 20, 2)
+    check("and back", until(lambda: app.rect() == moved, 4), (moved, app.rect()))
+    app.click("player", "#rustube-panel")
+    check("the controls open beside it", until(lambda: app.panel_width() == 376 and app.panel_seen(), 5) and is_open())
+    time.sleep(0.9)
+    shot("32-now-with-panel")
+    app.click_page()
+    keys(ESCAPE)
+    check("Escape closes the screen first", until(lambda: not is_open(), 3) and app.panel_width() == 376, (is_open(), app.panel_width()))
+    keys(ESCAPE)
+    check("then the controls", until(lambda: app.panel_width() == 0, 4), app.panel_width())
+    keys(CONTROL, ord("L"))
+    check("Ctrl+L opens it with the lyrics", until(is_open, 3) and page.run("document.documentElement.classList.contains('rustube-words')"))
+    keys(CONTROL, ord("L"))
+    check("and closes it", until(lambda: not is_open(), 3))
+
+    # The square mini player.
+    app.click("player", "#rustube-panel")
+    until(app.panel_seen)
+    time.sleep(0.6)
+    app.click("panel", "[data-go=appearance]")
+    time.sleep(0.5)
+    tab("panel").run("document.querySelector('[data-mini=square]').scrollIntoView(); 0")
+    time.sleep(0.3)
+    app.click("panel", "[data-mini=square]")
+    check("the controls offer the square", until(lambda: json.loads(app.settings.read_text())["mini"] == "square", 4))
+    time.sleep(0.4)
+    shot("33-square-chosen")
+    normal = app.rect()
+    app.click_page()
+    keys(CONTROL, ord("M"))
+    check("then Ctrl+M opens a square", until(lambda: app.client() == (260, 260), 5), app.client())
+    time.sleep(0.8)
+    move(app.origin()[0] - 200, app.origin()[1] - 200)
+    time.sleep(0.5)
+    shot("34-square")
+    a = app.rect()
+    screen = win32api.GetSystemMetrics(0), win32api.GetSystemMetrics(1)
+    check("in the corner of the screen", a[2] <= screen[0] and a[3] <= screen[1] and a[0] > screen[0] / 2, (a, screen))
+    move(app.origin()[0] + 60, app.origin()[1] + 60)
+    time.sleep(0.5)
+    shot("35-square-mouse")
+    drag((a[0] + 60, a[1] + 60), (-240, -160))
+    place = app.rect()
+    check("the cover moves it", abs(place[0] - a[0] + 240) < 12 and abs(place[1] - a[1] + 160) < 12, (a, place))
+    keys(CONTROL, ord("M"))
+    check("and back to the same window", until(lambda: app.rect() == normal and app.frameless(), 5), (normal, app.rect()))
+    time.sleep(0.5)
+    app.click_page()
+    keys(CONTROL, ord("M"))
+    check("the square comes back where it was put", until(lambda: app.rect() == place, 5), (place, app.rect()))
+    time.sleep(0.5)
+    keys(ESCAPE)
+    check("Escape leaves it", until(lambda: app.rect() == normal, 5), (normal, app.rect()))
+    app.kill()
+
+
 # ------------------------------------------------------ the installed program
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustube Music"
 HOME = pathlib.Path(os.environ["LOCALAPPDATA"])
@@ -680,7 +760,7 @@ def main():
     shot("0-desktop")
     only = ROOT / "tests" / "windows" / "only.txt"
     names = only.read_text().split() if only.exists() else []
-    for part in (window_and_panel, full_screen, fast_clicks, crashes, black, installed):
+    for part in (window_and_panel, now_playing, full_screen, fast_clicks, crashes, black, installed):
         if names and part.__name__ not in names:
             continue
         say(f"\n{part.__name__}")

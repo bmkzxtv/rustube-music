@@ -149,17 +149,19 @@ const navBar = () => document.querySelector('ytmusic-nav-bar');
 const placeButtons = () => {
   const floating = frame.look === 'floating';
   const bar = document.querySelector('ytmusic-nav-bar .right-content, ytmusic-nav-bar #right-content');
-  const keys = floating && document.querySelector('ytmusic-player-bar .right-controls-buttons');
+  const keys = (floating || now) && document.querySelector('ytmusic-player-bar .right-controls-buttons');
   if (bar && !bar.contains(panelButton)) bar.prepend(panelButton);
   if (keys) {
-    if (!keys.contains(miniButton)) keys.append(lyricsButton, miniButton);
+    if (!keys.contains(miniButton)) keys.append(miniButton);
     const player = keys.closest('ytmusic-player-bar');
     if (hoverTime.parentNode !== player) player.append(hoverTime);
   } else {
     miniButton.remove();
     hoverTime.remove();
-    if (bar && !bar.contains(lyricsButton)) bar.prepend(lyricsButton);
   }
+  if (keys && floating) {
+    if (!keys.contains(lyricsButton)) miniButton.before(lyricsButton);
+  } else if (bar && !bar.contains(lyricsButton)) bar.prepend(lyricsButton);
   if (!document.body) return;
   for (const part of [windowButtons.host, topEdge]) if (!part.isConnected) document.body.append(part);
   for (const part of [backdrop, front, scrollBar]) {
@@ -171,6 +173,7 @@ const placeButtons = () => {
   if (floating) setMenu();
   if (floating) sharpenCover();
   placePlaylists(floating);
+  watchPage();
 };
 
 // Without a bar along the top there would be no place for the window's buttons and

@@ -44,8 +44,7 @@ const pageStyle = sheet(`
   html.rustube-black #nav-bar-background.ytmusic-app-layout, html.rustube-black #player-bar-background.ytmusic-app-layout,
   html.rustube-black ytmusic-player-bar { background: #000 !important; }
 
-  /* Between the top bar and the player bar. */
-  #rustube-lyrics { position: fixed; top: 64px; right: 0; bottom: 72px; left: 0; z-index: 1000; }
+  #rustube-note { position: fixed; left: 50%; bottom: 112px; z-index: 2147483000; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; background: #33333c; color: #fff; font: 500 14px/20px Rubik, "Segoe UI", sans-serif; pointer-events: none; }
 
   /* Covers the page while the window grows back from the mini player. */
   #rustube-veil { position: fixed; inset: 0; z-index: 2147483646; background: #0b0b0d; pointer-events: none; }
@@ -54,14 +53,14 @@ const pageStyle = sheet(`
   html.rustube-mini #rustube-backdrop { display: none; }
   html.rustube-mini body > * { visibility: hidden !important; }
   html.rustube-mini ytmusic-app { content-visibility: hidden; }
-  #rustube-mini { position: fixed; top: 0; left: 0; width: __MINI_WIDTH__px; height: __MINI_HEIGHT__px; overflow: hidden; z-index: 2147483647; }
+  #rustube-mini { position: fixed; top: 0; left: 0; overflow: hidden; z-index: 2147483647; }
   html:not(.rustube-mini) #rustube-mini { display: none; }
   html.rustube-mini body > #rustube-mini { visibility: visible !important; }
 `);
 const addStyle = () => {
-  const now = document.adoptedStyleSheets, floating = frame.look === 'floating';
-  if (now.includes(pageStyle) && now.includes(floatingStyle) === floating) return;
-  document.adoptedStyleSheets = [...now.filter((s) => s !== pageStyle && s !== floatingStyle), pageStyle, ...(floating ? [floatingStyle] : [])];
+  const all = document.adoptedStyleSheets, floating = frame.look === 'floating';
+  if (all.includes(pageStyle) && all.includes(floatingStyle) === floating) return;
+  document.adoptedStyleSheets = [...all.filter((s) => ![pageStyle, floatingStyle, nowStyle].includes(s)), pageStyle, ...(floating ? [floatingStyle] : []), nowStyle];
 };
 
 // The page forbids building elements from HTML text, so build them one by one.

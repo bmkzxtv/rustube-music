@@ -140,7 +140,7 @@ html.rustube-floating {
 
   /* The player: cover and title, the buttons over the time line, then the rest.
      What one rarely needs appears under the mouse. */
-  & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
+  &:not(.rustube-now) ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
     --w: min(calc(100vw - var(--rb-menu) - var(--rb-edge) - 40px), clamp(860px, 61vw, 1180px));
     --keys: 228px; --middle: clamp(300px, calc(var(--w) * .36), 380px);
     --gap: calc((var(--middle) - var(--keys)) / 2); --side: calc((var(--w) - 28px - var(--keys)) / 2 - var(--gap));
@@ -169,7 +169,9 @@ html.rustube-floating {
     & #play-pause-button yt-interaction { display: none; }
 
     & #progress-bar.ytmusic-player-bar.ytmusic-player-bar {
-      grid-area: line; position: relative; inset: auto; width: auto; height: 14px; margin: 0 -16px; transform: none; --paper-slider-height: 4px;
+      grid-area: line; position: relative; inset: auto; width: auto; height: 14px; margin: 0; transform: none; --paper-slider-height: 4px;
+      /* The slider keeps free room around its line, which would push it aside here. */
+      --paper-slider-container-margin: 0px; --paper-slider-bar-container-ring-left: 0px;
       --paper-slider-container-color: rgba(255, 255, 255, .2); --paper-slider-secondary-color: rgba(255, 255, 255, .12); --paper-slider-active-color: var(--rustube-accent) !important;
       --paper-slider-knob-color: var(--rustube-accent) !important; --paper-slider-knob-start-color: var(--rustube-accent) !important; --paper-slider-knob-start-border-color: var(--rustube-accent) !important;
       & #sliderContainer { height: 14px; }
@@ -205,7 +207,7 @@ html.rustube-floating {
 
     & .time-info.ytmusic-player-bar { display: block; grid-area: time; justify-self: end; margin: 0 8px 0 0; font-size: 13px; color: var(--rb-soft); font-variant-numeric: tabular-nums; }
     /* The volume's line takes the place of the time while it is wanted. */
-    & .volume-slider.ytmusic-player-bar { display: block; grid-area: time; justify-self: end; width: 110px; opacity: 0; pointer-events: none; }
+    & .volume-slider.ytmusic-player-bar { display: flex; grid-area: time; justify-self: end; width: 96px; margin-right: 8px; opacity: 0; pointer-events: none; --paper-slider-container-margin: 0px; }
     & :is(.volume-slider, .time-info).ytmusic-player-bar { transition: opacity .15s .2s; }
     &:has(.volume:hover, .volume-slider:is(:hover, :active, :focus-visible, [dragging])) {
       & .volume-slider.ytmusic-player-bar { opacity: 1; pointer-events: auto; transition-delay: 0s; }
@@ -217,21 +219,21 @@ html.rustube-floating {
     & .toggle-player-page-button.ytmusic-player-bar { display: block; grid-area: up; justify-self: center; }
     & .expand-button.ytmusic-player-bar, & ytmusic-player-expanding-menu.ytmusic-player-bar { display: none !important; }
   }
-  & ytmusic-network-status-banner[current-state='OFFLINE'] ~ ytmusic-player-bar.ytmusic-app { bottom: 40px !important; }
+  &:not(.rustube-now) ytmusic-network-status-banner[current-state='OFFLINE'] ~ ytmusic-player-bar.ytmusic-app { bottom: 40px !important; }
   /* No room for everything: the rarer things go first. */
   @media (max-width: 1000px) {
-    & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app { grid-template-columns: var(--side) var(--gap) 36px 156px 36px var(--gap) calc(var(--side) - 108px) 36px 36px 0 36px; }
-    & #rustube-mini-button { display: none; }
+    &:not(.rustube-now) ytmusic-app-layout > ytmusic-player-bar.ytmusic-app { grid-template-columns: var(--side) var(--gap) 36px 156px 36px var(--gap) calc(var(--side) - 108px) 36px 36px 0 36px; }
+    &:not(.rustube-now) #rustube-mini-button { display: none; }
   }
   @media (max-width: 860px) {
-    & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
+    &:not(.rustube-now) ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
       --keys: 136px; --middle: 200px; grid-template-columns: var(--side) var(--gap) 0 136px 0 var(--gap) calc(var(--side) - 108px) 36px 36px 0 36px;
       & :is(.time-info, .shuffle, .repeat, .captions, .volume-slider).ytmusic-player-bar { display: none; }
       & .left-controls-buttons.ytmusic-player-bar { padding: 0; gap: 4px; }
     }
   }
   @media (max-width: 720px) {
-    & ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
+    &:not(.rustube-now) ytmusic-app-layout > ytmusic-player-bar.ytmusic-app {
       grid-template-columns: minmax(0, 1fr) 0 0 auto 0 0 0 0 36px 0 36px;
       & .volume.ytmusic-player-bar { display: none; }
       & .left-controls-buttons.ytmusic-player-bar { gap: 2px; }
@@ -241,8 +243,9 @@ html.rustube-floating {
     }
   }
 
-  /* The open player page fills the card. */
-  & ytmusic-app-layout > ytmusic-player-page.ytmusic-app {
+  /* The open player page is laid out in now.js. This is for the case that it does
+     not have the parts for that. */
+  &:not(.rustube-now, .rustube-leaving) ytmusic-app-layout > ytmusic-player-page.ytmusic-app {
     height: calc(100vh - var(--rb-top) - var(--rb-edge)) !important; box-sizing: border-box; padding-bottom: calc(var(--rb-foot) - var(--rb-edge) + 10px);
     background: var(--rb-under), var(--rustube-picture) calc(-1 * var(--rb-menu)) calc(-1 * var(--rb-top)) / var(--rb-wide) 100vh var(--rustube-tint) !important;
   }
@@ -251,8 +254,6 @@ html.rustube-floating {
   & ytmusic-player[player-ui-state='MINIPLAYER'] { border-radius: 16px; right: 24px; bottom: calc(100vh + var(--rb-foot) + 4px); }
   @media (min-width: 2080px) { & ytmusic-player[player-ui-state='MINIPLAYER'] { bottom: calc(100vh + 12px); } }
 
-  /* The lyrics fill the card too, under the player. */
-  & #rustube-lyrics { top: var(--rb-top); left: var(--rb-menu); right: var(--rb-edge); bottom: var(--rb-edge); z-index: 3; border-radius: var(--rb-round); --rb-tail: 88px; }
   /* As high as the bar they stand in, so that the icons are in one line. */
   & #rustube-window { --rb-button: calc(52px / var(--rustube-zoom, 1)); }
 
@@ -299,7 +300,7 @@ const clock = (seconds) => {
   return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s).padStart(2, '0')}`;
 };
 window.addEventListener('mousemove', (event) => {
-  const line = frame.look === 'floating' && event.target instanceof Element && event.target.closest('ytmusic-player-bar #progress-bar');
+  const line = (frame.look === 'floating' || now) && event.target instanceof Element && event.target.closest('ytmusic-player-bar #progress-bar');
   const { length } = line ? songClock() : { length: 0 };
   hoverTime.hidden = !(length > 0);
   if (hoverTime.hidden) return;
@@ -309,23 +310,27 @@ window.addEventListener('mousemove', (event) => {
   hoverTime.style.left = `${track.left + part * track.width - line.closest('ytmusic-player-bar').getBoundingClientRect().left}px`;
 }, { passive: true });
 
-// YouTube loads the small cover for a bar of its own size, 60 pixels wide. This
-// one is larger, and on a good screen it would look stretched.
-let coverWatched = null;
-const sharpenCover = () => {
-  const cover = document.querySelector('ytmusic-player-bar img.image');
-  if (!cover || cover === coverWatched) return;
-  coverWatched = cover;
+// YouTube loads covers in the sizes of its own layout. Where they are larger here
+// they would look stretched, so this asks for them in `size`.
+const sharpened = new WeakMap();
+const sharpen = (cover, size) => {
   const better = () => {
-    const { src } = cover, large = src.replace(/=w\d+-h\d+/, '=w208-h208').replace(/=s\d+(?=-|$)/, '=s208');
+    const { src } = cover, large = src.replace(/=w\d+-h\d+/, `=w${size}-h${size}`).replace(/=s\d+(?=-|$)/, `=s${size}`);
+    if (sharpened.get(cover) === src) return;
+    sharpened.set(cover, src);
     if (large !== src) cover.srcset = `${large} 1x`;
     else cover.removeAttribute('srcset');
   };
-  new MutationObserver(better).observe(cover, { attributeFilter: ['src'] });
+  if (!sharpened.has(cover)) new MutationObserver(better).observe(cover, { attributeFilter: ['src'] });
   better();
 };
+// The small one in the bar is 60 pixels wide.
+const sharpenCover = () => {
+  const cover = document.querySelector('ytmusic-player-bar img.image');
+  if (cover) sharpen(cover, 208);
+};
 
-// The picture's typeface, sent by the app the first time the look is used.
+// The typeface, sent by the app once for each page.
 const useFont = (files) => {
   for (const { data, range } of files) {
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));

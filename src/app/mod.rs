@@ -93,6 +93,8 @@ pub struct App {
     /// A downloaded version and its installer. It stays when a later check fails.
     ready: Option<(String, PathBuf)>,
     update_check_at: Instant,
+    /// How often it has looked for an installer that was not there yet.
+    installer_tries: u32,
     /// False when another copy or the installer asked this one to close.
     install_on_exit: bool,
     /// Start the new version after installing it.
@@ -204,6 +206,7 @@ impl App {
             update: update::Status::Idle,
             ready: None,
             update_check_at: Instant::now() + FIRST_UPDATE_CHECK,
+            installer_tries: 0,
             install_on_exit: true,
             restart: false,
             foreign_host: None,
@@ -348,6 +351,7 @@ impl App {
                         self.ready = Some((version.clone(), file.clone()));
                     }
                     update::Status::UpToDate => self.ready = None,
+                    update::Status::Soon(_) => self.wait_for_installer(),
                     _ => {} // whatever happens, a good installer stays good
                 }
                 self.tray
@@ -370,7 +374,7 @@ impl App {
                 log(format_args!("page ready"));
                 // A reloaded page has forgotten these.
                 if self.mini {
-                    self.send(show_mini(self.window.scale_factor()));
+                    self.show_mini(self.window.scale_factor());
                 }
                 if self.sleep == Sleep::EndOfSong {
                     self.send(Command::StopAtEnd(true));
@@ -528,7 +532,7 @@ impl App {
             // Dragged to a monitor with another scale.
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 if self.mini {
-                    self.send(show_mini(scale_factor));
+                    self.show_mini(scale_factor);
                 }
                 self.refresh_frame();
             }
@@ -592,7 +596,7 @@ impl App {
         }
     }
 
-    /// Shrinks the window to a small strip that stays above other windows.
+    /// Shrinks the window to the mini player, which stays above other windows.
     fn set_mini(&mut self, mini: bool) {
         if self.mini == mini || (mini && (self.foreign_host.is_some() || self.fullscreen)) {
             self.tray.set_mini(self.mini);
@@ -611,17 +615,17 @@ impl App {
         self.tray.set_mini(mini);
         let window = &self.window;
         if mini {
-            self.send(show_mini(window.scale_factor()));
+            self.show_mini(window.scale_factor());
             window.set_maximized(false);
             window.set_min_inner_size(None::<LogicalSize<f64>>);
             platform::style_mini(window);
             window.set_decorations(false);
-            let size: PhysicalSize<u32> = LogicalSize::new(settings::MINI.0, settings::MINI.1)
+            let size: PhysicalSize<u32> = LogicalSize::<f64>::from(self.settings.mini.size())
                 .to_physical(window.scale_factor());
             window.set_inner_size(size);
             let saved = self
                 .settings
-                .mini_position
+                .mini_place()
                 .filter(|p| on_screen(window.available_monitors(), *p))
                 .map(|(x, y)| PhysicalPosition::new(x, y));
             let corner =
@@ -649,10 +653,18 @@ impl App {
             self.frame.hold(false);
             window.set_inner_size(LogicalSize::new(self.settings.width, self.settings.height));
             window.set_maximized(self.settings.maximized);
-            self.send(Command::Mini(0));
+            self.send(Command::NoMini);
             self.refresh_frame();
             self.save_settings();
         }
+    }
+
+    /// Shows the mini player at the size for a monitor with this scale.
+    fn show_mini(&self, scale: f64) {
+        self.send(Command::Mini(
+            self.settings.mini,
+            (scale * 100.0).round() as u32,
+        ));
     }
 
     fn send(&self, command: Command) {
@@ -694,7 +706,8 @@ impl App {
         }
         let position = self.window.outer_position().ok().map(|p| (p.x, p.y));
         if self.mini {
-            self.settings.mini_position = position.or(self.settings.mini_position);
+            let place = self.settings.mini_place();
+            *place = position.or(*place);
             return;
         }
         self.settings.maximized = platform::is_maximized(&self.window);
@@ -718,11 +731,6 @@ impl App {
             log(format_args!("could not save settings: {error}"));
         }
     }
-}
-
-/// Shows the mini player at the size for a monitor with this scale.
-fn show_mini(scale: f64) -> Command {
-    Command::Mini((scale * 100.0).round() as u32)
 }
 
 /// False for a saved position on a monitor that is no longer connected.

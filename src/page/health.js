@@ -17,6 +17,7 @@ const NEEDED = {
   },
   'Home, Library and search on your phone': () => every((document.querySelector('ytmusic-app') || {}).networkManager, ['fetch']),
   'The buttons at the top right': () => panelButton.isConnected,
+  'The Now Playing screen': () => nowFits(),
 };
 const missingParts = () => Object.keys(NEEDED).filter((name) => {
   try { return !NEEDED[name](); } catch { return true; }

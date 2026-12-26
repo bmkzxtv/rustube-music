@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
 mod = (ROOT / "src/page/mod.rs").read_text(encoding="utf8")
 parts = [(ROOT / "src/page" / n).read_text(encoding="utf8") for n in re.findall(r'include_str!\("(\w+\.js)"\)', mod) if n != "probe.js"]
-SCRIPT = "(() => {\n'use strict';\n" + "".join(parts).replace("__MINI_WIDTH__", "380").replace("__MINI_HEIGHT__", "112") + "})();"
+SCRIPT = "(() => {\n'use strict';\n" + "".join(parts) + "})();"
 
 
 def key(name, title, own=""):
@@ -75,7 +75,9 @@ yt-icon-button.ytmusic-player-bar { width: 36px; height: 36px; margin: 4px; disp
 @media (max-width: 1149px) { .repeat.ytmusic-player-bar, .shuffle.ytmusic-player-bar, .volume.ytmusic-player-bar, .volume-slider.ytmusic-player-bar { display: none; } } @media (min-width: 1150px) { .expand-button.ytmusic-player-bar { display: none; } }
 @media (max-width: 935px) { .image.ytmusic-player-bar, .thumbnail-image-wrapper.ytmusic-player-bar, .thumbs.ytmusic-player-bar, .time-info.ytmusic-player-bar { display: none; } }
 #progress-bar.ytmusic-player-bar { position: absolute; top: 1px; left: -16px; width: 100%; height: 32px; transform: translateY(-50%); }
-#sliderContainer { position: relative; height: 32px; margin: 0 16px; } .bar-container { position: absolute; inset: 0; overflow: hidden; } #sliderBar { padding: 15px 0; } #progressContainer { position: relative; height: var(--paper-slider-height, 2px); background: var(--paper-slider-container-color, #555); }
+tp-yt-paper-slider { display: flex; align-items: center; } #progress-bar.ytmusic-player-bar { display: block; }
+#sliderContainer { position: relative; width: 100%; height: 32px; margin-left: var(--paper-slider-container-margin, calc(15px + var(--paper-slider-height, 2px) / 2)); margin-right: var(--paper-slider-container-margin, calc(15px + var(--paper-slider-height, 2px) / 2)); }
+.bar-container { position: absolute; inset: 0; overflow: hidden; } .ring > .bar-container { left: var(--paper-slider-bar-container-ring-left, 7px); } #sliderBar { padding: 15px 0; } #progressContainer { position: relative; height: var(--paper-slider-height, 2px); background: var(--paper-slider-container-color, #555); }
 #primaryProgress { position: absolute; inset: 0; background: var(--paper-slider-active-color, #f03); transform: scaleX(.37); transform-origin: left; } #sliderKnob { position: absolute; top: 0; left: calc(37% - 16px); width: 32px; height: 32px; }
 #hover-time-info.ytmusic-player-bar { display: block; position: absolute; }
 </style><ytmusic-app class="style-scope"><ytmusic-app-layout id="layout" class="style-scope ytmusic-app" player-visible>
@@ -96,9 +98,9 @@ yt-icon-button.ytmusic-player-bar { width: 36px; height: 36px; margin: 4px; disp
   <div class="middle-controls style-scope ytmusic-player-bar"><div class="thumbnail-image-wrapper style-scope ytmusic-player-bar"><img class="image style-scope ytmusic-player-bar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%231d45b8'/%3E%3Ccircle cx='90' cy='40' r='24' fill='%23f7c831'/%3E%3C/svg%3E"></div>
     <div class="content-info-wrapper style-scope ytmusic-player-bar"><div class="title style-scope ytmusic-player-bar">&#1605;&#1608;&#1580; &#1607;&#1575;&#1583;&#1610; and a long name behind it</div><div class="byline style-scope ytmusic-player-bar">&#1601;&#1585;&#1602;&#1577; &#1575;&#1604;&#1587;&#1575;&#1581;&#1604; &bull; Album &bull; 2012</div></div>
     <div class="middle-controls-buttons style-scope ytmusic-player-bar"><ytmusic-like-button-renderer class="thumbs style-scope ytmusic-player-bar"></ytmusic-like-button-renderer><ytmusic-menu-renderer class="menu style-scope ytmusic-player-bar"></ytmusic-menu-renderer></div></div>
-  <div id="right-controls" class="right-controls style-scope ytmusic-player-bar"><tp-yt-paper-slider id="volume-slider" class="volume-slider style-scope ytmusic-player-bar"></tp-yt-paper-slider><div class="right-controls-buttons style-scope ytmusic-player-bar">__RIGHT__</div><ytmusic-player-expanding-menu class="style-scope ytmusic-player-bar"></ytmusic-player-expanding-menu>__UP__</div>
+  <div id="right-controls" class="right-controls style-scope ytmusic-player-bar"><tp-yt-paper-slider id="volume-slider" class="volume-slider style-scope ytmusic-player-bar"><div id="sliderContainer"><div class="bar-container"><tp-yt-paper-progress id="sliderBar"><div id="progressContainer" class="loud"></div></tp-yt-paper-progress></div></div></tp-yt-paper-slider><div class="right-controls-buttons style-scope ytmusic-player-bar">__RIGHT__</div><ytmusic-player-expanding-menu class="style-scope ytmusic-player-bar"></ytmusic-player-expanding-menu>__UP__</div>
   <span id="hover-time-info" class="style-scope ytmusic-player-bar">0:00</span>
-  <tp-yt-paper-slider id="progress-bar" class="style-scope ytmusic-player-bar"><div id="sliderContainer"><div class="bar-container"><tp-yt-paper-progress id="sliderBar"><div id="progressContainer"><div id="primaryProgress"></div></div></tp-yt-paper-progress></div><div id="sliderKnob"></div></div></tp-yt-paper-slider>
+  <tp-yt-paper-slider id="progress-bar" class="style-scope ytmusic-player-bar"><div id="sliderContainer" class="ring"><div class="bar-container"><tp-yt-paper-progress id="sliderBar"><div id="progressContainer"><div id="primaryProgress"></div></div></tp-yt-paper-progress></div><div id="sliderKnob"></div></div></tp-yt-paper-slider>
 </ytmusic-player-bar>
 </ytmusic-app-layout></ytmusic-app><ytmusic-player-queue><ytmusic-player-queue-item selected></ytmusic-player-queue-item></ytmusic-player-queue><video id="v"></video>
 <script>
@@ -218,8 +220,8 @@ def main():
         check("in the middle of the card", abs((bar[0] + bar[2]) / 2 - (104 + 1270) / 2) <= 1, bar)
         play = box("#play-pause-button")
         check("one button in the cover's colour", style("#play-pause-button", "background-color") == "rgb(247, 200, 49)" and abs((play[0] + play[2]) / 2 - (bar[0] + bar[2]) / 2) <= 2, (play, bar))
-        line = box("#progressContainer")
-        check("the time line lies under the buttons", line[1] >= play[3] and line[3] < bar[3] - 8 and abs((line[0] + line[2]) / 2 - (play[0] + play[2]) / 2) <= 2, (line, play))
+        line = box("#progress-bar #progressContainer")
+        check("the time line lies under the buttons", line[1] >= play[3] and line[3] < bar[3] - 8 and abs((line[0] + line[2]) / 2 - (play[0] + play[2]) / 2) <= 1 and line[2] - line[0] <= 312, (line, play))
         font = page.evaluate("[document.fonts.check('14px Rubik', 'a'), document.fonts.check('14px Rubik', 'م'), getComputedStyle(document.querySelector('h2')).fontFamily]")
         check("the typeface is there, for Arabic too", font[:2] == [True, True] and font[2].startswith("Rubik"), font)
 
@@ -339,7 +341,7 @@ def main():
             for (const [name, b] of boxes) if (b.left < outer.left - 0.5 || b.right > outer.right + 0.5 || b.top < outer.top || b.bottom > outer.bottom + 0.5) bad.push(name + ' leaves ' + bar.localName);
             boxes.forEach(([n, a], i) => boxes.slice(i + 1).forEach(([m, b]) => { if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) bad.push(n + ' on ' + m); }));
           };
-          test(document.querySelector('ytmusic-player-bar'), '.thumbnail-image-wrapper, .content-info-wrapper, .left-controls-buttons, .shuffle, .repeat, .captions, .volume, .time-info, #rustube-lyrics-button, #rustube-mini-button, .toggle-player-page-button, #progressContainer');
+          test(document.querySelector('ytmusic-player-bar'), '.thumbnail-image-wrapper, .content-info-wrapper, .left-controls-buttons, .shuffle, .repeat, .captions, .volume, .time-info, #rustube-lyrics-button, #rustube-mini-button, .toggle-player-page-button, #progress-bar #progressContainer');
           test(document.querySelector('ytmusic-nav-bar'), '#guide-button, ytmusic-logo, ytmusic-search-box, .right-content > *, #rustube-window');
           return bad; }"""
         problems = []
@@ -394,21 +396,12 @@ def main():
         check("the player page fills the card, under the player", box("ytmusic-player-page")[:2] == [104, 52] and box("ytmusic-player-page")[3] == 790 and page.is_hidden("#rustube-scroll") and style("ytmusic-player-page", "padding-bottom") == "98px", box("ytmusic-player-page"))
         page.evaluate("document.querySelector('ytmusic-app-layout').removeAttribute('player-page-open'); 0")
 
-        page.click("#rustube-lyrics-button")
-
-        page.wait_for_timeout(500)
-        shot("lyrics")
-        check("the lyrics lie in the card", box("#rustube-lyrics") == [104, 52, 1270, 790], box("#rustube-lyrics"))
-        on_top = page.evaluate("document.elementFromPoint(690, 740).closest('ytmusic-player-bar') !== null")
-        check("and the player above them", on_top)
-        page.keyboard.press("Escape")
-
         look({**FLOATING, "frameless": False})
-        tell("mini", 1)
+        tell("mini", {"scale": 1, "width": 380, "height": 112, "square": False})
         page.wait_for_timeout(500)
         shown = page.evaluate("[...document.body.children].filter((e) => { const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && e.getBoundingClientRect().width; }).map((e) => e.id)")
         check("the mini player has the window to itself", shown == ["rustube-mini"], shown)
-        tell("mini", 0)
+        tell("mini", {"scale": 0})
         look(FLOATING)
         page.wait_for_timeout(700)
         check("and everything is back after it", page.is_visible("#rustube-playlists") and box("ytmusic-player-bar") == bar and page.query_selector("#rustube-veil") is None)
@@ -538,4 +531,5 @@ def main():
     print(f"{passed} checks passed")
 
 
-main()
+if __name__ == "__main__":
+    main()

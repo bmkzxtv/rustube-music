@@ -1,5 +1,6 @@
 //! Messages between the page's script and the app.
 
+use crate::settings::Mini;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -122,8 +123,10 @@ pub enum Command {
     /// Fade out, then pause.
     Fade,
     StopAtEnd(bool),
-    /// Show the mini player on a monitor with this scale in percent. 0 hides it.
-    Mini(u32),
+    /// Show the mini player in this shape, on a monitor with this scale in percent.
+    Mini(Mini, u32),
+    /// Back to the whole page.
+    NoMini,
     Like,
     Dislike,
     Shuffle,
@@ -148,7 +151,7 @@ pub enum Command {
     },
     /// How the window looks and which of its parts the page has to draw.
     Frame(serde_json::Value),
-    /// The typeface of the Floating look.
+    /// The typeface of what the app draws.
     Font(serde_json::Value),
 }
 
@@ -165,7 +168,15 @@ impl Command {
             Command::Seek(seconds) => ("seek", json!(seconds)),
             Command::Fade => ("fade", Value::Null),
             Command::StopAtEnd(on) => ("stop-at-end", json!(on)),
-            Command::Mini(percent) => ("mini", json!(f64::from(*percent) / 100.0)),
+            Command::Mini(shape, percent) => {
+                let (width, height) = shape.size();
+                let square = *shape == Mini::Square;
+                (
+                    "mini",
+                    json!({ "scale": f64::from(*percent) / 100.0, "width": width, "height": height, "square": square }),
+                )
+            }
+            Command::NoMini => ("mini", json!({ "scale": 0 })),
             Command::Like => ("like", Value::Null),
             Command::Dislike => ("dislike", Value::Null),
             Command::Shuffle => ("shuffle", Value::Null),
@@ -372,7 +383,12 @@ mod tests {
             Command::Volume(-5).script(),
             "window.__rustube && window.__rustube('volume', -5)"
         );
-        assert!(Command::Mini(150).script().ends_with("('mini', 1.5)"));
+        let mini = Command::Mini(Mini::Square, 150).script();
+        assert!(
+            mini.contains("'mini', {") && mini.contains(r#""scale":1.5"#),
+            "{mini}"
+        );
+        assert!(mini.contains(r#""square":true"#) && mini.contains(r#""width":260.0"#));
         let lyrics = serde_json::json!({ "plain": "a'); alert(1); ('\"</script>" });
         assert!(Command::Lyrics(lyrics)
             .script()

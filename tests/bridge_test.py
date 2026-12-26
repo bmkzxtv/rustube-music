@@ -10,7 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PARTS = re.findall(r'include_str!\("(\w+)\.js"\)', (ROOT / "src/page/mod.rs").read_text(encoding="utf-8"))
 SCRIPT = ("(() => {\n'use strict';\nif (location.hostname !== 'music.youtube.com' || window.__rustube) return;\n"
           + "".join((ROOT / f"src/page/{p}.js").read_text(encoding="utf-8") for p in PARTS if p != "probe")
-          + "})();").replace("__MINI_WIDTH__", "380").replace("__MINI_HEIGHT__", "112")
+          + "})();")
 
 
 def tone(seconds=30, rate=8000):
@@ -21,12 +21,16 @@ def tone(seconds=30, rate=8000):
     return out.getvalue()
 
 
+STRIP = '{"scale": 1, "width": 380, "height": 112, "square": false}'
+SQUARE = '{"scale": 1, "width": 260, "height": 260, "square": true}'
 PAGE = """<!doctype html><title>x</title><style>html, body, div, span { background: transparent; }</style><ytmusic-app>
 <ytmusic-nav-bar><div class="right-content"><a>avatar</a></div></ytmusic-nav-bar>
 <div id="movie_player"><video src="/tone.wav"></video></div><input id="volume-slider">
-<ytmusic-player-bar><button class="previous-button"></button><button id="play-pause-button"></button>
-<button class="next-button"></button><button class="shuffle"></button>
+<ytmusic-app-layout player-visible><ytmusic-player-bar><div class="left-controls-buttons"><button class="previous-button"></button><button id="play-pause-button"></button>
+<button class="next-button"></button></div><button class="shuffle"></button><div id="progress-bar"></div><div class="content-info-wrapper"></div><div class="middle-controls-buttons"></div>
+<div class="right-controls-buttons"></div><button class="toggle-player-page-button"></button>
 <ytmusic-like-button-renderer like-status="INDIFFERENT"><div id="button-shape-like"><button id="like"></button></div></ytmusic-like-button-renderer></ytmusic-player-bar>
+<ytmusic-player-page><div id="main-panel"><div id="player"></div></div><div id="side-panel"><div id="tab-renderer"></div></div></ytmusic-player-page></ytmusic-app-layout>
 <ytmusic-player-queue>
 <ytmusic-player-queue-item selected><span class="song-title">Song 1</span><span class="byline">Artist</span><ytmusic-play-button-renderer id="q1"></ytmusic-play-button-renderer></ytmusic-player-queue-item>
 <div id="counterpart-renderer"><ytmusic-player-queue-item><span class="song-title">Video twin</span></ytmusic-player-queue-item></div>
@@ -45,6 +49,7 @@ PAGE = """<!doctype html><title>x</title><style>html, body, div, span { backgrou
   const v = document.querySelector('video');
   for (const b of document.querySelectorAll('button, ytmusic-play-button-renderer'))
     b.onclick = () => calls.push('click:' + (b.id || b.className));
+  document.querySelector('.toggle-player-page-button').onclick = () => document.querySelector('ytmusic-app-layout').toggleAttribute('player-page-open');
   document.getElementById('like').onclick = () => document.querySelector('ytmusic-like-button-renderer').setAttribute('like-status', 'LIKE');
   const track = (n) => navigator.mediaSession.metadata = new MediaMetadata({title: n === 9 ? 'أغنية طويلة جدا لاختبار المشغل الصغير' : 'Song ' + n, artist: 'Artist', artwork: [{src: '/art.svg'}]});
   if (!location.search.includes('nohandlers')) {
@@ -260,7 +265,7 @@ def main():
         page.keyboard.press("Control+m")
         check("Ctrl+M asks for the mini player", len(sent(page, "mini", 100)) == 1)
         page.evaluate("track(9)")
-        command(page, "mini", "1")
+        command(page, "mini", STRIP)
         page.wait_for_timeout(600)
         page.screenshot(path="/tmp/mini.png", clip={"x": 0, "y": 0, "width": 380, "height": 112})
         check("the page behind the mini player is hidden",
@@ -294,12 +299,12 @@ def main():
         page.mouse.click(360, 18)
         check("Escape and the corner button leave it", len(sent(page, "mini", 100)) == 4)
         page.evaluate("const o2 = Element.prototype.attachShadow; window.o2 = o2; Element.prototype.attachShadow = function () { return window.small = o2.call(this, { mode: 'open' }); }; 0")
-        command(page, "mini", "0")
+        command(page, "mini", '{"scale": 0}')
         veil = page.evaluate("document.querySelector('#rustube-veil') !== null")
         page.wait_for_timeout(600)
         check("the page fades back in", veil and page.evaluate("document.querySelector('#rustube-veil') === null"))
         page.evaluate("track(9)")
-        command(page, "mini", "1")
+        command(page, "mini", STRIP)
         page.wait_for_timeout(3000)
         slid = page.evaluate("[small.querySelector('.title').className, new DOMMatrix(getComputedStyle(small.querySelector('.title span')).transform).m41]")
         check("a long title slides to its end", slid[0] == "title moving" and abs(slid[1]) > 3, slid)
@@ -309,10 +314,51 @@ def main():
             page.wait_for_timeout(100)
         check("and stops there: nothing moves for ever", page.evaluate("small.getAnimations().filter((a) => a.playState === 'running').length") == 0)
         page.evaluate("Element.prototype.attachShadow = o2; 0")
-        command(page, "mini", "0")
+        command(page, "mini", '{"scale": 0}')
         check("leaving it shows the page again",
               page.evaluate("getComputedStyle(document.querySelector('ytmusic-app')).visibility") == "visible"
               and page.query_selector("#rustube-mini") is None)
+
+        # The square one: only the cover, and the rest under the mouse
+        page.set_viewport_size({"width": 260, "height": 260})
+        page.mouse.move(400, 400)
+        page.evaluate("Element.prototype.attachShadow = function () { return window.small = o2.call(this, { mode: 'open' }); }; track(1); 0")
+        command(page, "mini", SQUARE)
+        page.evaluate("Element.prototype.attachShadow = o2; 0")
+        page.wait_for_timeout(600)
+        page.screenshot(path="/tmp/square.png")
+        small = lambda script: page.evaluate(f"(() => {{ const $ = (s) => small.querySelector(s), at = (s) => {{ const b = $(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }}; return {script}; }})()")
+        check("the square mini player is all cover", small("[at('.art img'), getComputedStyle($('.side')).opacity, getComputedStyle($('.expand')).opacity]") == [[0, 0, 260, 260], "0", "0"], small("[at('.art img'), getComputedStyle($('.side')).opacity]"))
+        check("with the time line at its foot", small("at('.bar div')")[3] == 260 and small("getComputedStyle($('.bar')).opacity") == "1")
+        page.mouse.move(60, 60)
+        page.wait_for_timeout(300)
+        page.screenshot(path="/tmp/square-mouse.png")
+        check("the buttons come with the mouse, in the middle", small("[getComputedStyle($('.side')).opacity, at('.toggle')]") == ["1", [104, 104, 156, 156]], small("[getComputedStyle($('.side')).opacity, at('.toggle')]"))
+        apart = small("""(() => { const all = ['.previous', '.toggle', '.next', '.like', '.expand', '.title', '.artist'].map((s) => [s, at(s)]), bad = [];
+          all.forEach(([n, a], i) => all.slice(i + 1).forEach(([m, b]) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push(n + ' on ' + m); })); return bad; })()""")
+        check("and nothing lies on anything else", apart == [], apart)
+        before = len(page.evaluate("calls"))
+        page.mouse.click(76, 130), page.mouse.click(184, 130)
+        check("they work", page.evaluate("calls")[before:] == ["previoustrack:previoustrack", "nexttrack:nexttrack"], page.evaluate("calls")[before:])
+        drags = len(sent(page, "drag", 100))
+        page.mouse.move(60, 60), page.mouse.down(), page.mouse.move(70, 66), page.mouse.move(80, 70), page.mouse.up()
+        check("the whole cover moves the window", len(sent(page, "drag", 100)) == drags + 1)
+        asked = len(sent(page, "mini", 100))
+        page.mouse.click(236, 24)
+        check("and the corner brings the full window back", len(sent(page, "mini", 100)) == asked + 1)
+        page.mouse.move(400, 400)
+        page.evaluate("navigator.mediaSession.metadata = null; 0")
+        page.wait_for_timeout(2400)
+        command(page, "repeat")
+        page.wait_for_timeout(500)
+        check("without a song it says so", small("[$('.title').textContent, getComputedStyle($('.side')).opacity]") == ["Nothing playing", "1"], small("[$('.title').textContent, getComputedStyle($('.side')).opacity]"))
+        command(page, "mini", '{"scale": 0}')
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.evaluate("track(9)")
+        command(page, "seek", 10)
+        command(page, "set-playing", "false")
+        command(page, "repeat")
+        page.wait_for_timeout(500)
 
         # What the phone page and Discord use
         full = [m for m in page.evaluate("sent") if m["type"] == "state"][-1]
@@ -335,7 +381,7 @@ def main():
         command(page, "dislike"), command(page, "repeat")
 
         # Lyrics
-        inside = "document.querySelector('#rustube-lyrics')"
+        inside = "document.querySelector('#rustube-now')"
         page.evaluate("const o = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return window.shadow = o.call(this, { mode: 'open' }); }; 0")
         page.keyboard.press("Control+l")
         check("Ctrl+L opens lyrics and asks for them", sent(page, "lyrics", 100) == [{"open": True}] and page.evaluate(f"Boolean({inside})")
@@ -347,8 +393,7 @@ def main():
         now = "shadow.querySelector('.now') && shadow.querySelector('.now').textContent"
         check("the line being sung is marked", page.evaluate(now) == "Line 4", page.evaluate(now))
         page.screenshot(path="/tmp/lyrics.png")
-        check("the page does not shine through the lyrics", page.evaluate("getComputedStyle(shadow.querySelector('.view')).backgroundColor") == "rgb(11, 11, 13)"
-              and page.evaluate("shadow.querySelector('.scroll').getBoundingClientRect().top >= shadow.querySelector('.tools').getBoundingClientRect().bottom"))
+        check("the lyrics begin under the tabs", page.evaluate("shadow.querySelector('.scroll').getBoundingClientRect().top >= shadow.querySelector('.head').getBoundingClientRect().bottom"))
         page.evaluate("[...shadow.querySelectorAll('.line')][7].click()")
         page.wait_for_timeout(150)
         check("the lines glide to their new place", page.evaluate("Math.abs(new DOMMatrix(getComputedStyle(shadow.querySelector('.lines')).transform).m42)") > 1)
@@ -357,13 +402,13 @@ def main():
         check("clicking a line jumps to it", page.evaluate(now) == "سطر 7" and 13.5 < page.evaluate("document.querySelector('video').currentTime") < 15)
         page.evaluate("for (let i = 0; i < 4; i++) shadow.querySelector('.timing button').click()")
         page.wait_for_timeout(200)
-        check("timing can be shifted", page.evaluate("shadow.querySelector('.shift').textContent") == "+2 s" and page.evaluate(now) == "Line 8", page.evaluate(now))
+        check("timing can be shifted", page.evaluate("shadow.querySelector('.shift').textContent") == "+2.0 s" and page.evaluate(now) == "Line 8", page.evaluate(now))
         video = page.evaluate("document.getElementById('movie_player').getVideoData().video_id")
         check("and is kept by the app", sent(page, "timing", 100)[-1] == {"id": video, "seconds": 2}, sent(page, "timing", 0))
         command(page, "timing", json.dumps({"id": "someoneelse", "seconds": -5}))
         check("a phone moves only the song it means", page.evaluate(now) == "Line 8")
         command(page, "timing", json.dumps({"id": video, "seconds": 0}))
-        check("a phone can move them too", page.evaluate("shadow.querySelector('.shift').textContent") == "In time" and page.evaluate(now) == "سطر 7", page.evaluate(now))
+        check("a phone can move them too", page.evaluate("shadow.querySelector('.shift').textContent") == "0.0 s" and page.evaluate(now) == "سطر 7", page.evaluate(now))
         command(page, "lyrics", json.dumps({"state": "synced", "lines": lines, "timing": 2}))
         check("lyrics open the way they were left", page.evaluate(now) == "Line 8", page.evaluate(now))
         command(page, "toggle")
