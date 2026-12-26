@@ -123,13 +123,24 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: Create release
+      - name: Create release, or add the files to one made by hand
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            dist/Rustube-Music-Setup-*.exe \
-            dist/Rustube-Music-*-portable.zip \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "Rustube Music ${GITHUB_REF_NAME}" \
-            --generate-notes
+          if attached=$(gh release view "${GITHUB_REF_NAME}" --json assets --jq '.assets[].name'); then
+            for file in dist/Rustube-Music-*; do
+              name=$(basename "$file")
+              if grep -qxF "$name" <<< "$attached"; then
+                echo "$name is there already and stays as it is"
+              else
+                gh release upload "${GITHUB_REF_NAME}" "$file"
+              fi
+            done
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              dist/Rustube-Music-Setup-*.exe \
+              dist/Rustube-Music-*-portable.zip \
+              --title "Rustube Music ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
