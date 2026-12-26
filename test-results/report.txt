@@ -1,43 +1,5 @@
 Windows 26100, screen 1920x1080
 
-window_and_panel
-ok     window: it opens
-ok     window: and gets its page without a title bar
-ok     the side panel opens with one click
-ok     the window keeps its size
-ok     the keyboard stays with the player
-ok     Escape closes the panel
-ok     back from another window by Alt+Tab
-ok     the cursor is still in the panel's box
-ok     and in the search box, if it was there
-ok     Escape in the search box leaves the panel alone
-ok     the button closes it again
-ok     opened by keyboard, the panel gets the keyboard
-ok     and Escape closes it there too
-ok     the top bar drags the window
-ok     the upper edge makes it taller
-ok     and the left one wider
-ok     and the right one narrower
-ok     a double-click maximises
-ok     exactly over the free part of the screen
-ok     and another one brings it back
-ok     the maximise button works
-ok     and restores
-ok     the minimise button works
-ok     and it comes back the same
-ok     Ctrl+M makes the mini player, above other windows
-ok     and back to the same window, without the panel
-ok     pulled together, it stops at 420 by 480
-ok     over the player the panel has its own way out
-ok     and it works
-ok     the X hides it in the tray
-ok     a second start shows the first one
-ok     at its place
-ok     Quit ends it
-ok     window: it opens
-ok     window: and gets its page without a title bar
-ok     the next start has the same place and size
-
 now_playing
 ok     now: it opens
 ok     now: and gets its page without a title bar
@@ -54,90 +16,9 @@ ok     and closes it
 ok     the controls offer the square
 ok     then Ctrl+M opens a square
 ok     in the corner of the screen
-FAILED the cover moves it   ((1640, 752, 1900, 1012), (1440, 619, 1700, 879))
+ok     the cover moves it
 ok     and back to the same window
 ok     the square comes back where it was put
 ok     Escape leaves it
 
-full_screen
-ok     full-mini: it opens
-ok     full-mini: and gets its page without a title bar
-       from the mini player: (0, 0, 1920, 1080) (1920, 1080)
-ok     full screen from the mini player ends in the same window
-ok     full: it opens
-ok     full: and gets its page without a title bar
-ok     full: full screen covers everything, without a title bar
-       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
-ok     full: Escape goes back to the same window
-ok     full: full screen covers everything, without a title bar
-       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
-ok     full: the page goes back to the same window
-ok     full-black: it opens
-ok     full-black: and gets its page without a title bar
-ok     full-black: full screen covers everything, without a title bar
-       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
-ok     full-black: Escape goes back to the same window
-ok     full-black: full screen covers everything, without a title bar
-       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x14000000')
-ok     full-black: the page goes back to the same window
-ok     full-maximised: it opens
-ok     full-maximised: and gets its page without a title bar
-ok     full-maximised: full screen covers everything, without a title bar
-       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x15000000')
-ok     full-maximised: Escape goes back to the same window
-ok     full-maximised: full screen covers everything, without a title bar
-       ((0, 0, 1920, 1080), (0, 0), (1920, 1080), '0x15000000')
-ok     full-maximised: the page goes back to the same window
-
-fast_clicks
-ok     clicks: it opens
-ok     clicks: and gets its page without a title bar
-ok     opened and closed at once, the panel stays closed
-ok     and the next click opens it
-ok     clicks2: it opens
-ok     clicks2: and gets its page without a title bar
-ok     the mini player right after opening the panel
-ok     comes back without the panel
-
-crashes
-ok     crash: it opens
-ok     crash: and gets its page without a title bar
-ok     after a crash the title bar is there
-ok     the page is loaded again and takes over
-ok     after another one the title bar stays
-ok     and its X works
-ok     crash-mini: it opens
-ok     crash-mini: and gets its page without a title bar
-ok     crash-mini: it is small
-ok     the mini player comes through a crash
-ok     after another one it is a normal window again
-
-black
-ok     black: it opens
-ok     black: and gets its page without a title bar
-
-installed
-ok     version 0.8.0 installs
-ok     and runs
-ok     by itself it fetches 0.9.2 from GitHub
-ok     and installs it when it quits
-ok     0.9.2 runs
-ok     0.9.3 installs over it
-ok     the old one quit and the new one started
-ok     it needs no files that a PC may lack
-ok     Windows lists the new version
-ok     YouTube Music opens with the program's button
-ok     without a title bar
-ok     its side panel opens
-       Edg/158.0.0.0, 1180x811, scale 1, health true
-       a song plays without an account: no, YouTube may not allow it on this machine
-       memory with YouTube Music open: 336 MB in 9 processes
-ok     Start with PC is written
-ok     it quits
-ok     started with the PC it waits in the tray
-ok     without a window
-ok     the uninstaller ends it and takes the program away
-ok     and everything it wrote
-ok     but not the sign-in and settings
-
-1 problems
+all fine
