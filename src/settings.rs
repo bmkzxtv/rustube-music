@@ -22,6 +22,8 @@ pub struct Settings {
     pub close_to_tray: bool,
     pub global_shortcuts: bool,
     pub mini: Mini,
+    /// Ask YouTube for the names of songs in Arabic.
+    pub arabic_names: bool,
     /// Where the mini player was last put, in each of its shapes.
     pub mini_position: Option<(i32, i32)>,
     pub square_position: Option<(i32, i32)>,
@@ -184,6 +186,7 @@ impl Default for Settings {
             close_to_tray: true,
             global_shortcuts: false,
             mini: Mini::default(),
+            arabic_names: false,
             mini_position: None,
             square_position: None,
             equaliser: Equaliser::default(),

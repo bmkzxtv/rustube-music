@@ -379,6 +379,7 @@ impl App {
                 if self.sleep == Sleep::EndOfSong {
                     self.send(Command::StopAtEnd(true));
                 }
+                self.send(Command::ArabicNames(self.settings.arabic_names));
                 self.equaliser_failed = false;
                 if self.settings.equaliser.on {
                     self.apply_equaliser();
@@ -394,7 +395,7 @@ impl App {
             }
             Message::State(state) => {
                 log(format_args!("playing: {}", state.playing));
-                self.set_player(state);
+                self.set_player(*state);
             }
             Message::Panel { .. } => {} // handled where web views can be made
             Message::Bar { ready } => {

@@ -240,6 +240,9 @@
       <button data-mini="square"><span class="sample small-square"><i></i></span><b>Square</b></button>
     </div>
     <p class="note" id="mini-note"></p>
+    <h2>Names</h2>
+    <label class="row"><span>Song names in Arabic</span><input id="arabic" class="switch" type="checkbox"></label>
+    <p class="note">Kol Leila becomes <bdi lang="ar">كل ليلة</bdi>. Songs from elsewhere keep their names, and what is in the queue now changes with the next songs you start.</p>
   </section>
 
   <section id="discord" hidden>
@@ -553,6 +556,7 @@ const BLURS = { off: 'One dark colour from the cover. The lightest choice for yo
 const sendLook = (change) => now && post({ type: 'look', look: now.look.look, blur: now.look.blur, ...change });
 for (const button of document.querySelectorAll('[data-look]')) button.onclick = () => sendLook({ look: button.dataset.look });
 for (const button of document.querySelectorAll('[data-blur]')) button.onclick = () => sendLook({ blur: button.dataset.blur });
+$('arabic').onchange = () => post({ type: 'arabic-names', on: $('arabic').checked });
 const MINIS = { strip: 'A small cover with the buttons beside it. Ctrl+M opens it.', square: 'Only the cover. The buttons appear when the mouse is on it. Ctrl+M opens it.' };
 for (const button of document.querySelectorAll('[data-mini]')) button.onclick = () => post({ type: 'mini-shape', shape: button.dataset.mini });
 
@@ -619,6 +623,7 @@ const show = (s) => {
   $('blur-note').textContent = BLURS[s.look.blur];
   for (const button of document.querySelectorAll('[data-mini]')) press(button, button.dataset.mini === s.look.mini);
   $('mini-note').textContent = MINIS[s.look.mini];
+  $('arabic').checked = s.look.arabic;
 
   press($('discord-tile'), s.discord.on && s.discord.kind !== 'bad');
   $('discord-tile').querySelector('span span').textContent = s.discord.short;

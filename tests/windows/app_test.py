@@ -632,6 +632,107 @@ INSTALLED = HOME / "Programs" / "Rustube Music" / "rustube-music.exe"
 SHORTCUT = pathlib.Path(os.environ["APPDATA"]) / r"Microsoft\Windows\Start Menu\Programs\Rustube Music.lnk"
 
 
+ARABIC = "[\\u0600-\\u06ff]"
+LOOK_AT_PAGE = """(() => {
+  const all = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).map((e) => e.textContent.trim()).filter(Boolean);
+  const arabic = (t) => t.filter((x) => /%s/.test(x)).length + ' of ' + t.length;
+  const heads = all('ytmusic-carousel-shelf-basic-header-renderer .title, ytmusic-shelf-renderer h2');
+  const titles = all('ytmusic-two-row-item-renderer .title, ytmusic-responsive-list-item-renderer .title');
+  return { ready: titles.length > 5, heads, arabicHeads: arabic(heads), titles: titles.slice(0, 6), arabicTitles: arabic(titles), menu: all('ytmusic-guide-entry-renderer').slice(0, 3),
+    dir: document.documentElement.dir, lang: document.documentElement.lang, hl: ytcfg.get('HL'), kept: localStorage.getItem('rustube-arabic-names'), url: location.pathname,
+    asked: performance.getEntriesByType('resource').filter((e) => e.name.includes('/youtubei/v1/')).map((e) => e.name.split('/v1/')[1].split('?')[0]).join(' '),
+    drawn: Math.round((performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime) };
+})()""" % ARABIC
+
+
+def arabic_names():
+    """The switch for Arabic names on the real page, and the next start with it."""
+    folder = pathlib.Path(os.environ["TEMP"]) / "rustube-arabic"
+    (folder / "Rustube Music").mkdir(parents=True, exist_ok=True)
+    file = folder / "Rustube Music" / "settings.json"
+    file.write_text(json.dumps({"look": "black", "auto_update": False, "close_to_tray": False}))
+
+    def look(test, seconds=40):
+        seen = {}
+
+        def one():
+            try:
+                page = tab("player")
+                now = page and page.run(LOOK_AT_PAGE)
+            except Exception:
+                return None  # it is just starting, or between two pages
+            if now:
+                seen.update(now)
+            return now and now["ready"] and test(now)
+        ok = until(one, seconds, 0.25)
+        return ok, seen
+
+    def start():
+        app = App(PROGRAM / "debug" / "rustube-music.exe", {"LOCALAPPDATA": str(folder)})
+        check("it opens", until(app.window, 30))
+        began = time.time()
+        ok, seen = look(lambda _: True, 60)
+        say(f"       songs after {time.time() - began:.1f} s, painted after {seen.get('drawn')} ms, asked for: {seen.get('asked')}")
+        check("YouTube Music shows songs", ok, seen)
+        return app, seen
+
+    some = lambda text: int(text.split()[0]) > 0
+    app, before = start()
+    say(f"       {before['heads'][:4]} {before['titles']}")
+    check("at first everything is in English", before["dir"] != "rtl" and before["kept"] is None and not some(before["arabicHeads"]), before)
+    time.sleep(4)
+    app.click("player", "#rustube-panel")
+    until(app.panel_seen, 10)
+    time.sleep(1)
+    app.click("panel", "[data-go=appearance]")
+    time.sleep(0.5)
+    tab("panel").run("document.querySelector('#arabic').scrollIntoView({ block: 'center' }); 0")
+    time.sleep(0.5)
+    app.click("panel", "#arabic")
+    ok, seen = look(lambda now: some(now["arabicHeads"]), 15)
+    check("the switch changes the open page", ok, seen)
+    check("the switch is remembered", until(lambda: json.loads(file.read_text()).get("arabic_names"), 5) and seen["kept"] == "1", seen)
+    check("the menu and direction stay", seen["menu"] == before["menu"] and seen["dir"] == before["dir"] and seen["hl"] == before["hl"], seen)
+    time.sleep(1)
+    shot("40-arabic-home")
+    keys(ESCAPE)
+    go = lambda endpoint: tab("player").run("document.querySelector('ytmusic-app').dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint: %s } })); 0" % json.dumps(endpoint))
+    go({"searchEndpoint": {"query": "fairuz"}})
+    ok, seen = look(lambda now: now["url"] == "/search" and int(now["arabicTitles"].split()[0]) >= 5, 20)
+    check("Arabic songs have Arabic names", ok, seen)
+    say(f"       {seen['arabicTitles']}: {seen['titles']}")
+    time.sleep(2)
+    shot("41-arabic-search")
+    time.sleep(6)
+    win32gui.PostMessage(app.window(), win32con.WM_CLOSE, 0, 0)
+    check("it closes", until(lambda: not running(), 10))
+
+    app, seen = start()
+    say(f"       {seen['heads'][:4]} {seen['titles']}")
+    check("the next start is in Arabic at once", some(seen["arabicHeads"]) and seen["asked"].split().count("browse") == 1, seen)
+    check("with the menu in English", seen["menu"] == before["menu"] and seen["dir"] == before["dir"] and seen["hl"] == before["hl"], seen)
+    time.sleep(6)
+    ok, seen = look(lambda _: True)
+    check("and it is not drawn again", seen["asked"].split().count("browse") <= 2, seen["asked"])
+    shot("42-arabic-start")
+    log = PROGRAM / "debug" / "debug.log"
+    if log.exists():
+        (OUT / "arabic.log").write_bytes(log.read_bytes())
+    app.click("player", "#rustube-panel")
+    until(app.panel_seen, 10)
+    time.sleep(1)
+    app.click("panel", "[data-go=appearance]")
+    time.sleep(0.5)
+    tab("panel").run("document.querySelector('#arabic').scrollIntoView({ block: 'center' }); 0")
+    time.sleep(0.5)
+    check("the panel knows that it is on", tab("panel").run("document.querySelector('#arabic').checked"))
+    shot("43-arabic-panel")
+    app.click("panel", "#arabic")
+    ok, seen = look(lambda now: not some(now["arabicHeads"]), 15)
+    check("and off again", ok and seen["kept"] is None, seen)
+    app.kill()
+
+
 def registry(path, name):
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
@@ -760,7 +861,7 @@ def main():
     shot("0-desktop")
     only = ROOT / "tests" / "windows" / "only.txt"
     names = only.read_text().split() if only.exists() else []
-    for part in (window_and_panel, now_playing, full_screen, fast_clicks, crashes, black, installed):
+    for part in (window_and_panel, now_playing, arabic_names, full_screen, fast_clicks, crashes, black, installed):
         if names and part.__name__ not in names:
             continue
         say(f"\n{part.__name__}")

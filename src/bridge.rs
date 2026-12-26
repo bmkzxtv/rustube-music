@@ -10,7 +10,7 @@ use url::Url;
 pub enum Message {
     /// The script is running in a freshly loaded page.
     Ready,
-    State(PlayerState),
+    State(Box<PlayerState>),
     /// The button for the side panel was clicked, or pressed on the keyboard.
     Panel {
         #[serde(default)]
@@ -90,6 +90,17 @@ pub struct PlayerState {
     pub like: String,
     /// "off", "all" or "one".
     pub repeat: String,
+    /// The English names, if the song is shown with Arabic ones. They are empty
+    /// until YouTube has answered.
+    #[serde(default, skip_serializing)]
+    pub names: Option<Names>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Names {
+    pub title: String,
+    pub artist: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -127,6 +138,8 @@ pub enum Command {
     Mini(Mini, u32),
     /// Back to the whole page.
     NoMini,
+    /// Whether songs have their Arabic names.
+    ArabicNames(bool),
     Like,
     Dislike,
     Shuffle,
@@ -177,6 +190,7 @@ impl Command {
                 )
             }
             Command::NoMini => ("mini", json!({ "scale": 0 })),
+            Command::ArabicNames(on) => ("names", json!(on)),
             Command::Like => ("like", Value::Null),
             Command::Dislike => ("dislike", Value::Null),
             Command::Shuffle => ("shuffle", Value::Null),
@@ -238,6 +252,10 @@ impl PlayerState {
         self.title = clean(&self.title);
         self.artist = clean(&self.artist);
         self.album = clean(&self.album);
+        if let Some(names) = &mut self.names {
+            names.title = clean(&names.title);
+            names.artist = clean(&names.artist);
+        }
         if !is_google_picture(&self.art) {
             self.art.clear();
         }

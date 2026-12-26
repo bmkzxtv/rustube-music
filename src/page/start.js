@@ -31,6 +31,7 @@ const commands = {
   },
   'stop-at-end': (on) => { stopAtEnd = Boolean(on); },
   mini: (data) => setMini(data),
+  names: (on) => setArabic(on === true),
   'toggle-lyrics': () => { if (!mini) toggleLyrics(); },
   lyrics: (data) => (['missing', 'offline'].includes(data.state) ? showOwnLyrics(data) : showLyrics(data)),
   timing: ({ id, seconds }) => { if (lyrics && id === videoId()) moveLyrics(seconds); },

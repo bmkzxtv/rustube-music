@@ -54,6 +54,10 @@ pub enum Ask {
         look: Look,
         blur: Blur,
     },
+    /// Whether songs have their Arabic names.
+    ArabicNames {
+        on: bool,
+    },
     /// What the mini player looks like from now on.
     MiniShape {
         shape: Mini,
@@ -172,7 +176,7 @@ pub fn settings_status(settings: &Settings) -> Value {
     serde_json::json!({
         "equaliser": { "on": equaliser.on, "gains": equaliser.gains, "presets": presets },
         "discord": { "on": settings.discord.on, "id": settings.discord.id },
-        "look": { "look": settings.look, "blur": settings.blur, "mini": settings.mini },
+        "look": { "look": settings.look, "blur": settings.blur, "mini": settings.mini, "arabic": settings.arabic_names },
         "phone": { "on": settings.phone.on },
         "updates": { "on": settings.auto_update, "version": crate::update::CURRENT },
     })
@@ -194,6 +198,10 @@ mod tests {
             Some(Ask::OpenDiscordSite)
         );
         assert_eq!(read(r#"{"type":"open","url":"https://x"}"#), None);
+        assert_eq!(
+            read(r#"{"type":"arabic-names","on":true}"#),
+            Some(Ask::ArabicNames { on: true })
+        );
         assert_eq!(
             read(r#"{"type":"mini-shape","shape":"square"}"#),
             Some(Ask::MiniShape {

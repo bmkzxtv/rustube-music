@@ -300,14 +300,20 @@ impl Shared {
 
     /// Timed lyrics if there are any, or else YouTube Music's own.
     fn lyrics(&self) -> Value {
-        let player = self.state().player.clone();
-        if player.title.is_empty() || player.live {
-            return json!({ "state": "missing" });
+        let mut player = self.state().player.clone();
+        let mut song = Song::of(&player);
+        // The song's other names may still be on their way.
+        for _ in 0..10 {
+            if song.is_some() || player.title.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(150));
+            player = self.state().player.clone();
+            song = Song::of(&player);
         }
-        let song = Song {
-            title: player.title,
-            artist: player.artist,
-            duration: player.duration,
+        player.names = None;
+        let Some(song) = song.or_else(|| Song::of(&player)).filter(|_| !player.live) else {
+            return json!({ "state": "missing" });
         };
         if let Some((known, found)) = &*lock(&self.lyrics) {
             if known.is_same(&song) {

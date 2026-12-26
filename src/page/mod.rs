@@ -5,8 +5,9 @@
 //!
 //! The files share one scope: they are joined in this order inside a function.
 
-const PARTS: [&str; 14] = [
+const PARTS: [&str; 15] = [
     include_str!("controls.js"),
+    include_str!("names.js"),
     include_str!("track.js"),
     include_str!("styles.js"),
     include_str!("floating.js"),
