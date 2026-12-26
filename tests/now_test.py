@@ -6,7 +6,7 @@ YouTube's player page and its rules below are as they were in December 2026.
 """
 import json, pathlib, re, sys
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 from floating_test import BLACK, FLOATING, FONT, PAGE, SCRIPT, cover
 
@@ -329,6 +329,38 @@ def main():
         check("nothing is blurred while drawing", page.evaluate("[...document.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter !== 'none' || s.filter.includes('blur'); }).length") == 0)
         check("no script errors in the other look", page.errors == [], page.errors)
         page.close()
+
+        # Arabic letters reach far below their line, and nothing may cut them.
+        deep = "قلبي يحييج بي"
+        def cut(page, name):
+            """Whether the picture changes when nothing is cut any more."""
+            before = Image.open(BytesIO(page.screenshot())).convert("L")
+            page.evaluate(f"window.one = {name}; one.style.setProperty('overflow', 'visible', 'important'); 0")
+            after = Image.open(BytesIO(page.screenshot())).convert("L")
+            page.evaluate("one.style.removeProperty('overflow'); 0")
+            return ImageChops.difference(before, after).point(lambda v: 255 if v > 24 else 0).getbbox()
+        cuts = []
+        for look in (BLACK, FLOATING):
+            page = open_page(build(at=0).replace("موج هادي", deep).replace("فرقة الساحل", deep).replace("Long Way Home", deep).replace("صباح", "قلبي").replace("\\u0635\\u0628\\u0627\\u062d", "قلبي"), look)
+            page.wait_for_timeout(600)
+            places = [f"document.querySelector('ytmusic-player-bar {s}')" for s in (".title", ".byline")]
+            if look is FLOATING:
+                cuts += [(p_, cut(page, p_)) for p_ in [*places, "[...document.querySelector('#rustube-playlists').inside.querySelectorAll('.name')].find((e) => e.textContent === 'قلبي')"]]
+            page.click("#rustube-lyrics-button")
+            page.wait_for_timeout(700)
+            cuts += [(p_, cut(page, p_)) for p_ in places]
+            ours(page, "all[1].click();")
+            page.wait_for_timeout(400)
+            cuts += [(p_, cut(page, p_)) for p_ in ["document.querySelectorAll('ytmusic-player-queue-item .song-title')[1]"]]
+            for size in ({"width": 380, "height": 112, "square": False}, {"width": 260, "height": 260, "square": True}):
+                tell(page, "mini", {"scale": 1, **size})
+                page.mouse.move(60, 60)
+                page.wait_for_timeout(900)
+                cuts += [(p_, cut(page, p_)) for p_ in [f"document.querySelector('#rustube-mini').inside.querySelector('{s}')" for s in (".title", ".artist")]]
+                tell(page, "mini", {"scale": 0})
+                page.wait_for_timeout(500)
+            page.close()
+        check("no letter is cut anywhere", len(cuts) == 17 and [c for c in cuts if c[1]] == [], [c for c in cuts if c[1]] or len(cuts))
 
         # Without a song there is nothing to show, and YouTube may change its page.
         page = open_page(html.replace(" player-visible", ""), BLACK)

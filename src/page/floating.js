@@ -187,6 +187,8 @@ html.rustube-floating {
     & .thumbnail-image-wrapper.ytmusic-player-bar { display: block; flex: none; width: 52px; height: 52px; }
     & .image.ytmusic-player-bar { display: block; width: 52px; height: 52px; object-fit: cover; border-radius: 14px; }
     & .content-info-wrapper.ytmusic-player-bar { flex: 1; min-width: 0; margin: 0 0 0 12px; }
+    /* Only their sides are cut. Arabic letters reach far below their line. */
+    & .content-info-wrapper.ytmusic-player-bar, & .content-info-wrapper.ytmusic-player-bar :is(.title, .byline).ytmusic-player-bar { overflow: clip visible; }
     & .content-info-wrapper.ytmusic-player-bar .title.ytmusic-player-bar { font-size: 15px; line-height: 20px; font-weight: 600; }
     & .content-info-wrapper.ytmusic-player-bar .byline.ytmusic-player-bar { font-size: 13px; line-height: 20px; color: var(--rb-soft); }
     & .middle-controls-buttons.ytmusic-player-bar { position: absolute; right: 8px; opacity: 0; pointer-events: none; }

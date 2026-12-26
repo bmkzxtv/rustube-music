@@ -88,7 +88,7 @@ const buildStrip = () => {
     .go { display: block; width: 100%; padding: 8px 0 7px; border-radius: 12px; }
     .cover { display: block; width: 48px; height: 48px; margin: 0 auto 6px; border-radius: 10px; background: rgba(255, 255, 255, .12); object-fit: cover; transition: scale .18s cubic-bezier(.2, .85, .25, 1); }
     .item:hover .cover { scale: 1.06; }
-    .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 11.5px; line-height: 15px; text-align: center; overflow-wrap: anywhere; text-wrap: balance; }
+    .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; overflow-clip-margin: 3px; font-size: 11.5px; line-height: 15px; text-align: center; overflow-wrap: anywhere; text-wrap: balance; }
     .item.open .name { font-weight: 500; }
     .item.plays .name { color: var(--rustube-accent); font-weight: 500; }
     .play { position: absolute; top: 17px; left: 50%; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; background: var(--rustube-accent); color: #000; opacity: 0; scale: .7; transition: opacity .14s, scale .18s cubic-bezier(.3, 1.6, .5, 1); }

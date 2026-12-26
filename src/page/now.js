@@ -69,6 +69,7 @@ html:is(.rustube-now, .rustube-leaving) {
     --ytmusic-player-queue-item-thumbnail-size: 52px !important; box-sizing: border-box; height: 68px; margin: 0 -12px; padding: 0 12px; border-bottom: 0; border-radius: 12px;
     & .left-items.ytmusic-player-queue-item { border-radius: 8px; }
     & .thumbnail.ytmusic-player-queue-item, & .thumbnail.ytmusic-player-queue-item img { width: 100%; height: 100%; object-fit: cover; }
+    & :is(.song-title, .byline).ytmusic-player-queue-item { overflow: clip visible; }
     & .song-title.ytmusic-player-queue-item { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
     & :is(.byline, .duration).ytmusic-player-queue-item { font-size: 14px; line-height: 20px; color: var(--np-soft); }
     & .duration.ytmusic-player-queue-item { font-variant-numeric: tabular-nums; }
@@ -123,6 +124,8 @@ html.rustube-now {
 
     /* The name lies under the cover, or beside a small one. */
     & .content-info-wrapper.ytmusic-player-bar { position: absolute; left: var(--np-left); top: calc(var(--np-top) + var(--np-height) + 22px); width: calc(var(--np-width) - 52px); display: block; margin: 0; pointer-events: auto; text-align: left; }
+    /* Only their sides are cut. Arabic letters reach far below their line. */
+    & .content-info-wrapper.ytmusic-player-bar, & .content-info-wrapper.ytmusic-player-bar :is(.title, .byline).ytmusic-player-bar { overflow: clip visible; }
     & .content-info-wrapper.ytmusic-player-bar .title.ytmusic-player-bar { font-size: var(--np-name); line-height: 42px; font-weight: 600; color: #fff; }
     & .content-info-wrapper.ytmusic-player-bar .byline-wrapper.ytmusic-player-bar { display: flex; align-items: center; }
     & .content-info-wrapper.ytmusic-player-bar .subtitle.ytmusic-player-bar { min-width: 0; }

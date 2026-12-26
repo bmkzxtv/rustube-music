@@ -23,7 +23,8 @@ const buildMini = (square) => {
     .art { position: relative; width: 84px; height: 84px; flex: none; overflow: hidden; border-radius: 8px; background: #2a2a2e; }
     .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .side { flex: 1; min-width: 0; }
-    .title, .artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-right: 26px; text-align: left; }
+    /* Only the sides are cut. Arabic letters reach far below their line. */
+    .title, .artist { overflow: clip visible; white-space: nowrap; text-overflow: ellipsis; margin-right: 26px; text-align: left; }
     .moving { text-overflow: clip; }
     .moving span { display: inline-block; }
     .title { font-weight: 500; font-size: 15px; }
