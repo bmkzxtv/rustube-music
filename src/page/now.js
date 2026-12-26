@@ -317,7 +317,13 @@ const showTab = (id) => {
 
 // ----------------------------------------------------------------- the queue
 // YouTube asks for covers of 60 pixels, too few for the size they have here.
-const queueWatch = new MutationObserver(() => sharpenQueue());
+let following = 0;
+const queueWatch = new MutationObserver((changes) => {
+  sharpenQueue();
+  if (!changes.some((change) => change.attributeName === 'selected')) return;
+  clearTimeout(following);
+  following = setTimeout(() => followQueue(false), 250);
+});
 const sharpenQueue = () => {
   for (const cover of document.querySelectorAll('ytmusic-player-queue ytmusic-player-queue-item .thumbnail img')) sharpen(cover, 120);
 };
@@ -362,7 +368,7 @@ const enterNow = () => {
   sharpenNow();
   sharpenQueue();
   const queue = document.querySelector('ytmusic-player-queue');
-  if (queue) queueWatch.observe(queue, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
+  if (queue) queueWatch.observe(queue, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'selected'] });
   placeButtons();
   let tab = nowWanted;
   if (!tab) try { tab = localStorage.getItem(LAST_TAB); } catch { /* then the lyrics */ }
