@@ -42,7 +42,8 @@ jobs:
             "tests/panel_test.py",
             "tests/frame_test.py",
             "tests/floating_test.py",
-            "tests/now_test.py"
+            "tests/now_test.py",
+            "tests/names_test.py"
           )
           foreach ($s in $scripts) {
             Write-Host "::group::$s"
