@@ -122,6 +122,18 @@ Section "Rustube Music" Main
   Call RemoveRustune
 SectionEnd
 
+; Windows keeps the pictures of programs it knows. Without this, the taskbar and the
+; Start menu would go on showing the old one after an update with a new logo.
+!macro NewPicture file
+  System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x5, w "${file}", p 0)' ; this file has changed
+!macroend
+Section "-Refresh icons"
+  !insertmacro NewPicture "$INSTDIR\rustube-music.exe"
+  !insertmacro NewPicture "$SMPROGRAMS\Rustube Music.lnk"
+  !insertmacro NewPicture "$DESKTOP\Rustube Music.lnk"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x1000, p 0, p 0)' ; look at all of them again
+SectionEnd
+
 Section "Desktop shortcut" Desktop
   CreateShortcut "$DESKTOP\Rustube Music.lnk" "$INSTDIR\rustube-music.exe"
 SectionEnd

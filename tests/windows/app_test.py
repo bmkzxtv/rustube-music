@@ -600,6 +600,10 @@ def installed():
 
     app = App.__new__(App)
     app.process = new[0]
+    until(lambda: app.window(), 15)
+    for after in (3, 12):
+        time.sleep(after)
+        shot(f"19-taskbar-{after}")
     ready = until(lambda: tab("player").run("Boolean(document.querySelector('ytmusic-nav-bar #rustube-panel'))"), 60, 0.5)
     check("YouTube Music opens with the program's button", ready, tab("player") and tab("player").run("location.host + ' ' + document.title"))
     check("without a title bar", until(app.frameless, 20))
