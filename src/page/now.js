@@ -47,13 +47,11 @@ html:is(.rustube-now, .rustube-leaving) {
   & ytmusic-player-page .content.content.ytmusic-player-page { display: block; padding: 0; overflow: visible; }
 
   /* The cover, or the video. */
-  & ytmusic-player-page #main-panel.ytmusic-player-page { position: absolute; left: var(--np-left); top: var(--np-top); width: var(--np-width); height: var(--np-height); margin: 0; display: block; }
+  & ytmusic-player-page #main-panel.ytmusic-player-page { position: absolute; left: var(--np-left); top: var(--np-top); width: var(--np-width) !important; height: var(--np-height) !important; max-width: none; min-height: 0; margin: 0 !important; padding: 0 !important; display: block; }
   & ytmusic-player-page #player.ytmusic-player-page:not([player-ui-state='MINIPLAYER'], [player-ui-state='FULLSCREEN']) {
-    position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; border-radius: 16px; background: none; animation: none !important;
+    position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; margin: 0 !important; overflow: hidden; border-radius: 16px; background: none; animation: none !important;
     & :is(#song-image, #song-video).ytmusic-player { position: absolute; inset: 0; padding: 0; }
     & #song-image :is(#thumbnail, #img) { width: 100%; height: 100%; object-fit: cover; }
-    & #movie_player :is(.html5-video-container, video) { width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important; }
-    & #movie_player video { object-fit: contain; }
   }
   /* Song or video: for the few songs that have both, under the mouse. */
   & ytmusic-player-page .av.ytmusic-player-page { position: absolute; z-index: 2; top: 14px; left: 0; right: 0; padding: 0; opacity: 0; pointer-events: none; transition: opacity .15s; }
@@ -80,7 +78,7 @@ html:is(.rustube-now, .rustube-leaving) {
 /* The rest is there only while the screen is open. */
 html.rustube-now {
   /* The top bar stays, empty, to drag the window by. */
-  & ytmusic-app-layout > ytmusic-nav-bar.ytmusic-app { left: 0; z-index: 7; width: 100vw !important; height: 52px !important; padding: 0 !important; background: none !important; }
+  & ytmusic-app-layout > ytmusic-nav-bar.ytmusic-app { left: 0; z-index: 7; box-sizing: border-box; width: 100vw !important; height: 52px !important; background: none !important; }
   & ytmusic-nav-bar :is(.left-content, .center-content).ytmusic-nav-bar { visibility: hidden; }
   & ytmusic-nav-bar .right-content.ytmusic-nav-bar > :not(#rustube-panel) { display: none !important; }
   & #rustube-window { --rb-button: calc(52px / var(--rustube-zoom, 1)); }
@@ -105,7 +103,8 @@ html.rustube-now {
     & .captions.ytmusic-player-bar { left: calc(var(--np-left) - 8px); }
     &:not([is-video]) .captions.ytmusic-player-bar { display: none; }
     & .volume.ytmusic-player-bar { display: block; right: calc(var(--np-left) + 148px); }
-    & .volume-slider.ytmusic-player-bar { display: flex; position: absolute; right: calc(var(--np-left) + 44px); bottom: 44px; width: 96px; height: 32px; margin: 0; opacity: 1; pointer-events: auto; --paper-slider-container-margin: 0px; --paper-slider-height: 4px; --paper-slider-container-color: rgba(255, 255, 255, .2); --paper-slider-active-color: #fff; --paper-slider-knob-color: #fff; }
+    & .volume-slider.ytmusic-player-bar { display: flex; position: absolute; right: calc(var(--np-left) + 44px); bottom: 44px; width: 96px; height: 32px; margin: 0; opacity: 1; pointer-events: auto; --paper-slider-container-margin: 0px; --paper-slider-height: 4px; --paper-slider-container-color: rgba(255, 255, 255, .2); --paper-slider-active-color: #fff; --paper-slider-knob-color: #fff; --paper-slider-knob-start-color: #fff; --paper-slider-knob-start-border-color: #fff; }
+    & .volume-slider.ytmusic-player-bar:not(:hover, :focus-within, [dragging]) #sliderKnob { opacity: 0; }
     & #rustube-mini-button { position: absolute; right: calc(var(--np-left) - 8px); bottom: 40px; margin: 0; color: var(--np-soft); pointer-events: auto; }
     & #rustube-mini-button:hover { color: #fff; }
 
@@ -349,6 +348,9 @@ const sharpenNow = () => {
   if (cover) sharpen(cover, 1200);
 };
 
+// YouTube's player works its size out only when the window's changes.
+const measure = () => dispatchEvent(new Event('resize'));
+
 const enterNow = () => {
   const page = document.documentElement;
   page.classList.remove('rustube-leaving');
@@ -366,8 +368,7 @@ const enterNow = () => {
   if (!tab) try { tab = localStorage.getItem(LAST_TAB); } catch { /* then the lyrics */ }
   nowWanted = '';
   showTab(tab === 'next' ? 'next' : 'words');
-  // YouTube's player works its size out only when the window's changes.
-  dispatchEvent(new Event('resize'));
+  measure();
   animate(now.host, FADE_IN, 320, 'ease');
   animate(playerBar(), FADE_IN, 320, 'ease');
   setTimeout(drawTabs, 1200);
@@ -385,7 +386,7 @@ const leaveNow = () => {
   clearTimeout(leaving);
   leaving = setTimeout(() => {
     page.classList.remove('rustube-leaving');
-    dispatchEvent(new Event('resize'));
+    measure();
   }, 340);
   lyricsButton.setAttribute('aria-pressed', 'false');
   placeButtons();
@@ -399,9 +400,12 @@ const syncNow = () => {
   const layout = document.querySelector('ytmusic-app-layout');
   if (!layout) return;
   const open = layout.hasAttribute('player-page-open') && !layout.hasAttribute('player-fullscreened') && nowFits();
-  document.documentElement.classList.toggle('rustube-video', Boolean(playerPage() && playerPage().hasAttribute('video-mode')));
+  const page = document.documentElement, video = Boolean(playerPage() && playerPage().hasAttribute('video-mode'));
+  const other = video !== page.classList.contains('rustube-video');
+  page.classList.toggle('rustube-video', video);
   if (open && !now) enterNow();
   else if (!open && now) leaveNow();
+  else if (now && other) measure();
 };
 const nowWatch = new MutationObserver(syncNow);
 let nowWatched = null;

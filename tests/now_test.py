@@ -16,7 +16,10 @@ SONGS = [["موج هادي", "فرقة الساحل", "3:48"], ["Long Way Home",
 WORDS = ["يا موج هادي خلّك قريب", "الليل طوّل والشراع ساكن", "كل نجمة فوق تعرف دربنا", "ونرجع للديرة مع أول ضيّ", "يا بحر سولف لي شوي", "باقي من السهر سالفة", "والقمر ساهر معانا"] * 3
 
 RULES = """
+ytmusic-player-page:not([video-mode]):not([player-fullscreened]) #main-panel.ytmusic-player-page { padding: 0 104px; } ytmusic-player-page:not([player-fullscreened]) #player.ytmusic-player-page { width: 100%; max-width: 800px; }
+.center-content.ytmusic-nav-bar { position: relative; left: 0; width: auto; flex: 1; transform: none; } .right-content.ytmusic-nav-bar { position: static; flex: none; }
 .content.ytmusic-player-page { display: flex; padding: 32px 56px 0; box-sizing: border-box; height: 100%; }
+ytmusic-nav-bar { box-sizing: border-box; }
 ytmusic-app-layout > ytmusic-player-page { transition: transform .3s cubic-bezier(.2, 0, .6, 1); will-change: transform; }
 @media (max-width: 935px) { .content.ytmusic-player-page { flex-direction: column; overflow-y: auto; } #main-panel.ytmusic-player-page { height: 56.25vw; flex-shrink: 0; } .side-panel.ytmusic-player-page { flex: 1 0 auto; min-height: 300px; } }
 #main-panel.ytmusic-player-page { display: flex; flex-direction: column; } @media (min-width: 936px) { #main-panel.ytmusic-player-page { flex: 1; margin: 0 0 32px; } .side-panel.ytmusic-player-page { margin: 0 0 0 56px; } }
@@ -28,7 +31,7 @@ ytmusic-player-page[player-page-open] #player.ytmusic-player-page { animation: g
 ytmusic-player { display: inline-block; position: relative; background: #000; } #song-image.ytmusic-player { padding-top: 100%; } #song-video.ytmusic-player { padding-top: 56.25%; }
 ytmusic-player:not([video-mode]) #song-video.ytmusic-player, ytmusic-player[video-mode] #song-image.ytmusic-player { display: none; }
 #thumbnail.ytmusic-player, .player-wrapper.ytmusic-player, .song-media-controls.ytmusic-player { position: absolute; inset: 0; } .song-media-controls.ytmusic-player { z-index: 1; opacity: 0; }
-#movie_player { position: relative; width: 100%; height: 100%; } .html5-video-container { position: relative; } #movie_player video { position: absolute; width: 365px; height: 205px; left: 7px; background: #2a6; }
+#movie_player { position: relative; width: 100%; height: 100%; } .html5-video-container { position: relative; } #movie_player video { position: absolute; width: 365px; height: 205px; background: #2a6; }
 yt-img-shadow { display: inline-block; } img.yt-img-shadow { display: block; max-width: 100%; }
 tp-yt-paper-tabs { display: flex; height: 48px; } tp-yt-paper-tab { display: inline-flex; align-items: center; padding: 0 12px; }
 ytmusic-tab-renderer { display: block; flex: 1; height: 100%; } ytmusic-player-queue { display: block; } ytmusic-queue-header-renderer { display: flex; margin: 16px 0; height: 38px; }
@@ -73,7 +76,10 @@ def build(songs=30, at=3):
     return page + """<script>
 const layout = document.querySelector('ytmusic-app-layout'), page = document.querySelector('ytmusic-player-page');
 page.tabs = [null, 'MPLYx', null, 'MPTRx'].map((browseId) => ({ tabRenderer: browseId ? { endpoint: { browseEndpoint: { browseId } } } : {} }));
-document.querySelector('.html5-video-container').append(document.getElementById('v'));
+const film = document.getElementById('v'), stage = document.getElementById('movie_player');
+document.querySelector('.html5-video-container').append(film);
+// The player measures its place when the window changes, like the real one.
+addEventListener('resize', () => { film.style.width = stage.clientWidth + 'px'; film.style.height = stage.clientHeight + 'px'; });
 const turn = () => { for (const e of [layout, page]) e.toggleAttribute('player-page-open'); };
 document.querySelector('.toggle-player-page-button').addEventListener('click', (e) => { e.stopPropagation(); turn(); });
 document.querySelector('ytmusic-player-bar').addEventListener('click', (e) => { if (!e.target.closest('a, button, yt-icon-button, tp-yt-paper-slider')) turn(); });
@@ -146,6 +152,8 @@ def main():
         check("with the artist and the album, not the year", page.evaluate("document.querySelector('ytmusic-player-bar .byline').innerText.trim()") == "فرقة الساحل • Album", page.evaluate("document.querySelector('ytmusic-player-bar .byline').innerText"))
         play, line = box(page, "#play-pause-button"), box(page, "#progress-bar #progressContainer")
         check("the buttons are in the middle, under the time line", (play[0] + play[2]) / 2 == 640 and line[3] < play[1] and abs((line[0] + line[2]) / 2 - 640) <= 1 and line[2] - line[0] > 900, (play, line))
+        near = page.evaluate("document.querySelector('#rustube-window').getBoundingClientRect().left - document.querySelector('#rustube-panel').getBoundingClientRect().right")
+        check("the controls' button stands beside the window's", 0 <= near <= 24, near)
         check("the page is black, up to the window's corners", all(colour(page, x, y) == (0, 0, 0) for x, y in [(2, 2), (640, 30), (2, 797), (1277, 797), (600, 400)]))
         now_line = ours(page, "const l = root.querySelector('.line.now'), b = l.getBoundingClientRect(), s = getComputedStyle(l); return [l.textContent, s.opacity, s.fontSize, s.direction, Math.round(b.right), Math.round(b.top)];")
         check("the line that is sung is bright, Arabic on the right", now_line[0] == WORDS[2] and now_line[1] == "1" and now_line[3] == "rtl" and now_line[4] == 1192 and 160 < now_line[5] < 420, now_line)
@@ -294,7 +302,7 @@ def main():
         # Nothing lies on anything else, at any size.
         apart = """() => { const bad = [], root = document.querySelector('#rustube-now').inside, at = (e) => e.getBoundingClientRect();
           const seen = (e) => { const s = getComputedStyle(e), b = at(e); return s.visibility !== 'hidden' && s.display !== 'none' && b.width > 1 && b.height > 1; };
-          const parts = [...['#player', '.content-info-wrapper', '.like button', '#play-pause-button', '.previous-button', '.next-button', '.shuffle', '.repeat', '.volume', '.volume-slider', '#rustube-mini-button', '#progress-bar #progressContainer', '#rustube-panel'].map((s) => [s, document.querySelector(s)]),
+          const parts = [...['#player', '.content-info-wrapper', '.like button', '#play-pause-button', '.previous-button', '.next-button', '.shuffle', '.repeat', '.volume', '.volume-slider', '#rustube-mini-button', '#progress-bar #progressContainer', '#rustube-panel', '#rustube-window'].map((s) => [s, document.querySelector(s)]),
             ...['.down', '.tabs', '.timing', '.words', '.passed', '.length'].map((s) => [s, root.querySelector(s)])].filter(([, e]) => e && seen(e)).map(([n, e]) => [n, at(e)]);
           for (const [n, b] of parts) if (b.left < -0.5 || b.top < -0.5 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) bad.push(n + ' leaves the window');
           parts.forEach(([n, a], i) => parts.slice(i + 1).forEach(([m, b]) => { if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) bad.push(n + ' on ' + m); }));

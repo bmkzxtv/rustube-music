@@ -590,7 +590,7 @@ def now_playing():
     time.sleep(0.6)
     app.click("panel", "[data-go=appearance]")
     time.sleep(0.5)
-    tab("panel").run("document.querySelector('[data-mini=square]').scrollIntoView(); 0")
+    tab("panel").run("document.querySelector('[data-mini=square]').scrollIntoView({ block: 'center' }); 0")
     time.sleep(0.3)
     app.click("panel", "[data-mini=square]")
     check("the controls offer the square", until(lambda: json.loads(app.settings.read_text())["mini"] == "square", 4))
