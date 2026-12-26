@@ -1,6 +1,6 @@
 
 --- D:\a\rustube-music\rustube-music\program\debug\rustube-music.exe ()
-[rustube] version 0.9.3 starting
+[rustube] version 0.9.4 starting
 [rustube] window open, monitor at Some(64) Hz
 [rustube] web view ready
 [rustube] page ready
@@ -8,10 +8,3 @@
 [rustube] title bar: false
 [rustube] playing: false
 [rustube] panel open
-[rustube] panel closed
-[rustube] panel open
-[rustube] panel closed
-[rustube] title bar: true
-[rustube] title bar: false
-[rustube] title bar: true
-[rustube] title bar: false
